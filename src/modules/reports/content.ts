@@ -46,10 +46,11 @@ async function reportTables(job: ReportJob): Promise<Table[]> {
   const within = (day: Date) => day >= start && day < end;
   const label = (row: (typeof report.dues)[number]) => row.lease.unit.property.name + " / " + row.lease.unit.label;
   const totals: Table = { title: "Zusammenfassung", columns: ["Kennzahl", "Betrag"], rows: [
-    ["Gebuchte Sollmiete", money(report.scheduled)], ["Zahlungseingänge netto", money(report.received)], ["Ausgaben netto", money(report.spent)],
-    ["Offene Forderungen zum " + displayDate(report.asOf), money(report.open)], ["Überfällige Forderungen", money(report.overdue)], ["Cashflow", money(report.cashflow)],
+    ["Gebuchte Sollmiete (aktuelle Revisionen)", money(report.scheduled)], ["Zahlungseingänge netto", money(report.received)], ["Ausgaben netto", money(report.spent)],
+    ["Cashflow", money(report.cashflow)], ["Offene Forderungen zum " + displayDate(report.asOf), money(report.open)],
+    ["Überfällige Forderungen zum " + displayDate(report.asOf), money(report.overdue)],
   ] };
-  if (job.type === "RENT") return [totals, { columns: ["Objekt / Einheit", "Monat", "Kalt", "Betrieb", "Heizung", "Gesamt", "Status"],
+  if (job.type === "RENT") return [totals, { columns: ["Objekt / Einheit", "Monat", "Kalt", "Betrieb", "Heizung", "Gesamt", "Status zum " + displayDate(report.asOf)],
     rows: report.dues.map((row) => [label(row), row.period.toISOString().slice(0, 7), money(row.baseRent), money(row.operating), money(row.heating), money(dueAmount(row)), row.status]) }];
   if (job.type === "ARREARS") return [{ columns: ["Objekt / Einheit", "Vertragsparteien", "Fällig am", "Offen"],
     rows: report.arrears.map((row) => [label(row), row.tenants.map(({ tenant }) => tenant.firstName + " " + tenant.lastName).join(", "), displayDate(row.dueOn), money(row.open)]) },

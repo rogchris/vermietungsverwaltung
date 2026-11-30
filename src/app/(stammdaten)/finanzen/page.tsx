@@ -82,12 +82,13 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
       </div>)}
     </Section>
     <Section title="Zahlungen">
+      <p className="text-sm text-muted-foreground">Die Liste zeigt Zahlungen und Stornos im Berichtszeitraum. Guthaben und Zuordnungen zeigen den aktuellen Buchungsstand.</p>
       {!report.payments.length && empty("Keine Zahlungen oder Stornos im gewählten Zeitraum.")}
       {report.payments.map((row) => {
         const available = row.amount.minus(sumAmounts(row.allocations.filter((item) => !item.voidedOn)));
         return <article key={row.id} className="grid gap-3 rounded-md border border-border p-4">
           <h3 className="break-words font-semibold">{row.property.name} · {displayDate(row.receivedOn)} · {euro(row.amount)}</h3>
-          <Details entries={[["Verwendungszweck", row.note || null], ["Nicht zugeordnet", row.voidedOn ? "Storniert" : euro(available)], ["Storno", row.voidedOn ? displayDate(row.voidedOn) + " · " + row.voidReason : null]]} />
+          <Details entries={[["Verwendungszweck", row.note || null], ["Aktuell nicht zugeordnet", row.voidedOn ? "Storniert" : euro(available)], ["Storno", row.voidedOn ? displayDate(row.voidedOn) + " · " + row.voidReason : null]]} />
           {row.allocations.map((item) => <div key={item.id} className="border-t border-border pt-2 text-sm">
             {periodLabel(item.receivable.period)} · {euro(item.amount)}{item.voidedOn && " · storniert"}
             {canEdit && !item.voidedOn && <details className="mt-2"><summary className="cursor-pointer text-primary">Zuordnung lösen</summary>

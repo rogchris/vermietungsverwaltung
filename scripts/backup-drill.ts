@@ -6,10 +6,13 @@ import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { PDFDocument } from "pdf-lib";
 import { getDb } from "../src/lib/db";
 import { storeDocument } from "../src/modules/documents/service";
+import { artifactName, enqueueReport, processNextReport } from "../src/modules/reports/jobs";
 import { masterDataFixture } from "../tests/support/master-data-fixture";
 import { financeFixture } from "../tests/support/finance-fixture";
+import { isReadablePdf, matchesDocument } from "./storage-validation";
 
 const source = new URL(process.env.DATABASE_URL!);
 const name = "vermietung_restore_drill_" + crypto.randomUUID().replaceAll("-", "").slice(0, 16);
@@ -30,12 +33,23 @@ function run(command: string, args: string[], pg = false) {
 const fixture = await masterDataFixture();
 let created = false;
 try {
+  const pending = await getDb().reportJob.count({ where: { status: { in: ["QUEUED", "RUNNING"] } } });
+  if (pending) throw new Error("Der Restore-Test benötigt eine leere Berichts-Queue.");
   const { propertyId } = await financeFixture(fixture.id, fixture.prefix);
   const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/uikAAAAASUVORK5CYII=", "base64");
   const form = new FormData();
   form.set("propertyId", propertyId); form.set("type", "PHOTO"); form.set("description", "Restore-Test");
   form.set("file", new File([new Uint8Array(bytes)], "restore-test.png", { type: "image/png" }));
   const id = await storeDocument(fixture.id, form);
+  const pdf = await PDFDocument.create();
+  pdf.addPage().drawText("Synthetischer Restore-Bericht");
+  const pdfBytes = Buffer.from(await pdf.save());
+  const jobId = crypto.randomUUID();
+  await getDb().user.update({ where: { id: fixture.id }, data: { twoFactorEnabled: true } });
+  await enqueueReport(fixture.id, jobId, propertyId, "CASHFLOW", new Date("2000-01-01"), 1);
+  await processNextReport(async () => pdfBytes);
+  const writtenJob = await getDb().reportJob.findUniqueOrThrow({ where: { id: jobId } });
+  if (writtenJob.status !== "READY") throw new Error("Synthetischer PDF-Auftrag wurde nicht abgeschlossen.");
   const dump = join(stage, "database.dump"), archive = join(stage, "files.tar"), restoredFiles = join(stage, "restored");
   run("pg_dump", ["-Fc", "-f", dump, "vermietung_test"], true);
   run("tar", ["-cf", archive, "-C", process.env.APP_DATA_DIR!, "."], false);
@@ -73,9 +87,15 @@ try {
   try {
     const file = await db.document.findUniqueOrThrow({ where: { id }, include: { property: true } });
     const restored = readFileSync(join(restoredFiles, "documents", id));
-    if (file.property?.name !== fixture.prefix || !restored.equals(bytes) ||
-        createHash("sha256").update(restored).digest("hex") !== file.sha256) throw new Error("Wiederhergestellte Daten stimmen nicht überein.");
-    console.log("Restore-Test bestanden: PostgreSQL-Stammdaten und privates Dokument stimmen bytegenau überein.");
+    if (file.property?.name !== fixture.prefix || !restored.equals(bytes) || !matchesDocument(restored, file)) {
+      throw new Error("Wiederhergestellte Stammdaten oder Dokument stimmen nicht überein.");
+    }
+    const job = await db.reportJob.findUniqueOrThrow({ where: { id: jobId } });
+    const restoredPdf = readFileSync(join(restoredFiles, "reports", artifactName(job.id, job.attempts)));
+    if (job.status !== "READY" || !restoredPdf.equals(pdfBytes) || !await isReadablePdf(restoredPdf)) {
+      throw new Error("Wiederhergestellter PDF-Bericht stimmt nicht überein.");
+    }
+    console.log("Restore-Test bestanden: PostgreSQL-Stammdaten, privates Dokument und PDF-Bericht wiederhergestellt.");
   } finally { await db.$disconnect(); }
 } finally {
   try {

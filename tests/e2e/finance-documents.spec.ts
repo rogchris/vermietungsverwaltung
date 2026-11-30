@@ -7,20 +7,29 @@ import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { getDb } from "../../src/lib/db";
 import { berlinToday } from "../../src/modules/stammdaten/calendar";
+import { recordPayment } from "../../src/modules/finance/service";
+import { paymentInput } from "../../src/modules/finance/validation";
 import { processNextReport } from "../../src/modules/reports/jobs";
 import { renderPdf } from "../../src/modules/reports/pdf";
 import { masterDataFixture } from "../support/master-data-fixture";
 import { financeFixture } from "../support/finance-fixture";
 
 const db = getDb();
+test.beforeEach(async () => {
+  // Die Ansichtsgrößen teilen sich den lokalen Test-Limiter.
+  await db.rateLimit.deleteMany({
+    where: { OR: [{ key: { startsWith: "127.0.0.1|" } }, { key: { startsWith: "no-trusted-ip|" } }] },
+  });
+});
 test.afterAll(() => db.$disconnect());
 
-async function authenticate(page: Page, user: Awaited<ReturnType<typeof masterDataFixture>>) {
+async function authenticate(page: Page, user: Awaited<ReturnType<typeof masterDataFixture>>, beforeMfa?: () => Promise<void>) {
     await page.goto("/anmelden");
     await page.getByLabel("E-Mail-Adresse").fill(user.email);
     await page.getByLabel("Passwort", { exact: true }).fill(user.password);
     await page.getByRole("button", { name: "Anmelden", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Zwei-Faktor-Schutz einrichten" })).toBeVisible();
+    await beforeMfa?.();
     await page.getByLabel("Passwort", { exact: true }).fill(user.password);
     await page.getByRole("button", { name: "Schlüssel erstellen" }).click();
     const secret = await page.getByTestId("totp-secret").innerText();
@@ -34,7 +43,7 @@ test("bucht Teilzahlungen, lädt Belege hoch und lädt einen erzeugten PDF-Beric
   test.setTimeout(90_000);
   const user = await masterDataFixture(true);
   try {
-    const { propertyId } = await financeFixture(user.id, user.prefix, "2000-01-01");
+    const { propertyId, leaseId } = await financeFixture(user.id, user.prefix, "2000-01-01");
     const month = berlinToday().toISOString().slice(0, 7);
     await authenticate(page, user);
 
@@ -49,6 +58,19 @@ test("bucht Teilzahlungen, lädt Belege hoch und lädt einen erzeugten PDF-Beric
     await page.getByRole("button", { name: "Betrag zuordnen" }).locator("..").locator("..").getByLabel("Betrag (EUR)").fill("600");
     await page.getByRole("button", { name: "Betrag zuordnen" }).click();
     await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Mietforderungen", exact: true }) }).getByText("300,00 €", { exact: true })).toBeVisible();
+
+    const due = await db.rentReceivable.findFirstOrThrow({ where: { leaseId, period: new Date(month + "-01") } });
+    await recordPayment(user.id, paymentInput.parse({
+      id: crypto.randomUUID(), propertyId, receivedOn: "2000-01-03", amount: "150", note: "Synthetische Altzahlung",
+      allocations: [{ receivableId: due.id, amount: "100" }],
+    }));
+    await page.goto("/finanzen?monat=2000-01&objekt=" + propertyId);
+    await expect(page.getByRole("heading", { name: "Berichtszeitraum 01.01.2000 – 31.01.2000" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Stichtag 31.01.2000" })).toBeVisible();
+    const payments = page.locator("section").filter({ has: page.getByRole("heading", { name: "Zahlungen", exact: true }) });
+    await expect(payments.getByText("Guthaben und Zuordnungen zeigen den aktuellen Buchungsstand.", { exact: false })).toBeVisible();
+    await expect(payments.getByText("Aktuell nicht zugeordnet", { exact: true })).toBeVisible();
+    await expect(payments.getByText("50,00 €", { exact: true })).toBeVisible();
 
     await page.goto("/dokumente?objekt=" + propertyId);
     const malformed = await page.request.post("/api/dokumente", {
@@ -145,8 +167,8 @@ test("legt ein Kaufobjekt an, speichert Kalkulation und Darlehen und übernimmt 
   } finally { await user.dispose(); }
 });
 
-test("erstellt eine Bankmappe mit Nachweis und lädt die unveränderte Fassung herunter", async ({ page, request }) => {
-  test.setTimeout(70_000);
+test("erstellt eine Bankmappe mit Nachweis und lädt die unveränderte Fassung herunter", async ({ page, request, browser }) => {
+    test.setTimeout(90_000);
   const user = await masterDataFixture(true);
   try {
     const fixture = await bankFixture(user.id, user.prefix);
@@ -181,6 +203,35 @@ test("erstellt eine Bankmappe mit Nachweis und lädt die unveränderte Fassung h
     const fileUrl = (await fileLink.getAttribute("href"))!;
     expect((await request.get(fileUrl)).status()).toBe(401);
     expect(await (await page.request.get(fileUrl)).body()).toEqual(fixture.bytes);
+    const sharedDocumentUrl = "/api/dokumente/" + fixture.documentId;
+    const exportUrl = "/api/verwaltung/export";
+    for (const path of [sharedDocumentUrl, exportUrl]) {
+      expect((await request.get(path)).status()).toBe(401);
+    }
+
+    const viewer = await masterDataFixture(true);
+    const viewerPage = await browser.newPage({ baseURL: new URL(page.url()).origin });
+    try {
+      await db.user.update({ where: { id: viewer.id }, data: { role: "VIEWER" } });
+      await authenticate(viewerPage, viewer, async () => {
+        for (const path of [sharedDocumentUrl, href, fileUrl, exportUrl]) {
+          expect((await viewerPage.request.get(path)).status()).toBe(403);
+        }
+        expect((await viewerPage.request.post("/api/dokumente")).status()).toBe(403);
+      });
+      const sharedDocument = await viewerPage.request.get(sharedDocumentUrl);
+      expect(sharedDocument.status()).toBe(200);
+      expect(await sharedDocument.body()).toEqual(fixture.bytes);
+      for (const path of [href, fileUrl]) {
+        const foreign = await viewerPage.request.get(path);
+        expect(foreign.status()).toBe(404);
+        expect(await foreign.json()).toEqual({ error: "NOT_FOUND" });
+      }
+      expect((await viewerPage.request.get(exportUrl)).status()).toBe(403);
+    } finally {
+      await viewerPage.close();
+      await viewer.dispose();
+    }
     const combined = await PDFDocument.load(pdf);
     expect(combined.getPageCount()).toBeGreaterThan(12);
     expect((await page.request.get(fileUrl.replace(fixture.documentId, crypto.randomUUID()))).status()).toBe(404);
