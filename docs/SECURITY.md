@@ -12,6 +12,21 @@
 
 Vor jedem Rendern einer Stammdatenseite wird die Sitzung serverseitig geprüft. Jede Stammdatenmutation erfordert zusätzlich die Administratorrolle und prüft die Eingaben neu. Das Audit speichert bei einer Mutation nur Aktion, Akteur, Typ und Referenz. Beim späteren Einrichten von Zugriffslogs dürfen Suchparameter mit Kontaktangaben nicht mitgeschrieben werden.
 
+## Berechtigungsmatrix
+
+Administratoren und Betrachter arbeiten in einem gemeinsamen Bestand. Beide Rollen können dessen fachliche Daten und reguläre Dokumente lesen, darunter gegebenenfalls personenbezogene Daten. Objektfilter begrenzen die Anzeige. Eine objektbezogene Rechtevergabe oder Mandantentrennung gibt es nicht. Betrachterkonten sind daher für Personen bestimmt, die den gesamten gemeinsamen Bestand lesen dürfen.
+
+| Aktion oder Ressource | Ohne Sitzung | Sitzung ohne Faktorfreigabe | Betrachter mit MFA | Administrator mit MFA |
+| --- | --- | --- | --- | --- |
+| Fachseiten und reguläre Dokumente des gemeinsamen Bestands lesen | Verweigert | Verweigert | Erlaubt | Erlaubt |
+| Stammdaten, Finanzen und Kaufprojekte ändern oder Dokumente hochladen | Verweigert | Verweigert | Verweigert | Erlaubt |
+| Bericht oder Bankmappe beauftragen | Verweigert | Verweigert | Erlaubt | Erlaubt |
+| Fertiges PDF oder Originalanlage einer eigenen Bankmappe abrufen | Verweigert | Verweigert | Erlaubt | Erlaubt |
+| PDF oder Originalanlage aus einem fremden Auftrag abrufen | Verweigert | Verweigert | Verweigert | Verweigert |
+| Fachlichen TAR-Export abrufen | Verweigert | Verweigert | Verweigert | Erlaubt |
+
+Geschützte HTTP-Routen liefern ohne Sitzung 401 und bei einer Sitzung ohne erforderliche Freigabe 403. PDF- und Bankanlagenrouten behandeln fremde Aufträge wie unbekannte Ressourcen und liefern 404. Originalanlagen sind über den Auftragsschutz abrufbar. Ein Dokument, das zugleich zum gemeinsamen Bestand gehört, unterliegt beim regulären Dokumentabruf weiterhin der dortigen gemeinsamen Leseregel.
+
 ## Dokumente, Berichte und Aufbewahrung
 
 Uploads begrenzen die Anfragegröße und prüfen Dateisignatur, Dateityp, Berechtigung und Zuordnung. Dateien erhalten zufällige Speichernamen. Browserdownloads erfordern eine gültige Sitzung und unterbinden Zwischenspeicherung. PDF-Aufträge sind an ihr Konto gebunden. Der vollständige TAR-Export erfordert die Administratorrolle und enthält fachliche Daten, Dokumente, PDFs und Kontoprofile ohne Zugangsdaten. Die Zugangsdaten und Sitzungsgeheimnisse sind ausschließlich im entsprechend geschützten Betriebsbackup enthalten.
