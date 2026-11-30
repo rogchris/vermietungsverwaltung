@@ -1,0 +1,7 @@
+# Betriebsinfrastruktur
+
+- Die Trennung von Anwendungs- und Migrationsrolle sowie die internen Netze für Datenbank und Scanner erhalten. Bei Änderungen am Proxy den von Caddy gesetzten Client-IP-Header mit der Anwendungskonfiguration abstimmen. In Produktion ClamAV für Uploads voraussetzen. Siehe [Deployment](../docs/DEPLOYMENT.md) und [Produktions-Compose](../compose.production.yaml).
+- Zusammengehörige Datenbank- und Dateisicherungen mit Prüfsummen schützen und verschlüsselt ablegen. Wiederherstellungen nur in ein neues, getrenntes Ziel durchführen und vor einer Umschaltung prüfen. Abläufe stehen in [Backup und Wiederherstellung](../docs/BACKUP_RESTORE.md).
+- Datenbank und private Dateien auf persistenten Volumes erhalten. Entwicklungs- und Produktionsumgebungen trennen, Betriebsgeheimnisse und Restic-Schlüssel getrennt aufbewahren und Produktionskonfiguration gegen unsichere Testwerte schützen.
+- Sicherungsreihenfolge und Datei-Unveränderlichkeit wahren, wiederhergestellte Dateien anhand ihrer Prüfsummen kontrollieren und den fachlichen TAR-Export getrennt vom Betriebsbackup behandeln. Automatisches Pruning setzt eine bestätigte Aufbewahrungsstrategie voraus.
+- Healthchecks und Worker-Verfügbarkeit berücksichtigen. Laufende Systeme, produktive Volumes, Ports, Firewall und DNS nur innerhalb der erteilten Freigabe ändern. Lokale Builds und Compose-Starts als lokale Prüfergebnisse ausweisen.
