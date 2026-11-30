@@ -1,5 +1,5 @@
 import { Details, Section } from "@/components/stammdaten/views";
-import { displayDecimal } from "@/modules/stammdaten/presentation";
+import { displayDate, displayDecimal, displayPeriod } from "@/modules/stammdaten/presentation";
 import type { financeReport } from "@/modules/finance/report";
 import type { financeSelection } from "@/modules/finance/presentation";
 import { Button } from "@/components/ui/button";
@@ -7,11 +7,18 @@ import { Button } from "@/components/ui/button";
 export const euro = (value: Parameters<typeof displayDecimal>[0]) => displayDecimal(value, "€");
 
 export function FinanceTotals({ report }: { report: Awaited<ReturnType<typeof financeReport>> }) {
-  return <Section title="Soll, Ist und Cashflow"><Details entries={[
-    ["Gebuchte Sollmiete", euro(report.scheduled)], ["Zahlungseingänge netto", euro(report.received)],
-    ["Offene Forderungen zum Stichtag", euro(report.open)], ["Rückstände zum Stichtag", euro(report.overdue)],
-    ["Ausgaben netto", euro(report.spent)], ["Cashflow", euro(report.cashflow)],
-  ]} /></Section>;
+  const lastDay = new Date(report.end.getTime() - 86_400_000);
+  return <Section title="Soll, Ist und Cashflow">
+    <h3 className="font-medium">Berichtszeitraum {displayPeriod(report.start, lastDay)}</h3>
+    <Details entries={[
+      ["Gebuchte Sollmiete (aktuelle Revisionen)", euro(report.scheduled)], ["Zahlungseingänge netto", euro(report.received)],
+      ["Ausgaben netto", euro(report.spent)], ["Cashflow", euro(report.cashflow)],
+    ]} />
+    <h3 className="font-medium">Stichtag {displayDate(report.asOf)}</h3>
+    <Details entries={[
+      ["Offene Forderungen zum Stichtag", euro(report.open)], ["Rückstände zum Stichtag", euro(report.overdue)],
+    ]} />
+  </Section>;
 }
 
 export function PeriodFilter({ href, selection, properties }: {

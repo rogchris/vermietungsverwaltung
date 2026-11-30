@@ -7,6 +7,8 @@ import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { getDb } from "../../src/lib/db";
 import { berlinToday } from "../../src/modules/stammdaten/calendar";
+import { recordPayment } from "../../src/modules/finance/service";
+import { paymentInput } from "../../src/modules/finance/validation";
 import { processNextReport } from "../../src/modules/reports/jobs";
 import { renderPdf } from "../../src/modules/reports/pdf";
 import { masterDataFixture } from "../support/master-data-fixture";
@@ -34,7 +36,7 @@ test("bucht Teilzahlungen, lädt Belege hoch und lädt einen erzeugten PDF-Beric
   test.setTimeout(90_000);
   const user = await masterDataFixture(true);
   try {
-    const { propertyId } = await financeFixture(user.id, user.prefix, "2000-01-01");
+    const { propertyId, leaseId } = await financeFixture(user.id, user.prefix, "2000-01-01");
     const month = berlinToday().toISOString().slice(0, 7);
     await authenticate(page, user);
 
@@ -49,6 +51,19 @@ test("bucht Teilzahlungen, lädt Belege hoch und lädt einen erzeugten PDF-Beric
     await page.getByRole("button", { name: "Betrag zuordnen" }).locator("..").locator("..").getByLabel("Betrag (EUR)").fill("600");
     await page.getByRole("button", { name: "Betrag zuordnen" }).click();
     await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Mietforderungen", exact: true }) }).getByText("300,00 €", { exact: true })).toBeVisible();
+
+    const due = await db.rentReceivable.findFirstOrThrow({ where: { leaseId, period: new Date(month + "-01") } });
+    await recordPayment(user.id, paymentInput.parse({
+      id: crypto.randomUUID(), propertyId, receivedOn: "2000-01-03", amount: "150", note: "Synthetische Altzahlung",
+      allocations: [{ receivableId: due.id, amount: "100" }],
+    }));
+    await page.goto("/finanzen?monat=2000-01&objekt=" + propertyId);
+    await expect(page.getByRole("heading", { name: "Berichtszeitraum 01.01.2000 – 31.01.2000" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Stichtag 31.01.2000" })).toBeVisible();
+    const payments = page.locator("section").filter({ has: page.getByRole("heading", { name: "Zahlungen", exact: true }) });
+    await expect(payments.getByText("Guthaben und Zuordnungen zeigen den aktuellen Buchungsstand.", { exact: false })).toBeVisible();
+    await expect(payments.getByText("Aktuell nicht zugeordnet", { exact: true })).toBeVisible();
+    await expect(payments.getByText("50,00 €", { exact: true })).toBeVisible();
 
     await page.goto("/dokumente?objekt=" + propertyId);
     const malformed = await page.request.post("/api/dokumente", {

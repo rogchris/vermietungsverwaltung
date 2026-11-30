@@ -102,6 +102,10 @@ it("zeigt im historischen Mietbericht den Status vor einem späteren Storno", as
     expect(report.dues[0].status).toBe("Überfällig");
     const job = await db.reportJob.create({ data: { id: crypto.randomUUID(), userId: user.id, propertyId, type: "RENT", period, months: 1 } });
     const html = await reportHtml(job);
+    expect(html).toContain("Berichtszeitraum 01.01.2000 – 31.01.2000");
+    expect(html).toContain("Gebuchte Sollmiete (aktuelle Revisionen)");
+    expect(html).toContain("Überfällige Forderungen zum 31.01.2000");
+    expect(html).toContain("<th scope='col'>Status zum 31.01.2000</th>");
     expect(html).toContain("<td>Überfällig</td>");
     expect(html).not.toContain("<td>Storniert</td>");
     expect(await reportHtml({ ...job, type: "ARREARS" })).toContain("<td>Test Person</td>");
