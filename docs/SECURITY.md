@@ -21,11 +21,12 @@ Administratoren und Betrachter arbeiten in einem gemeinsamen Bestand. Beide Roll
 | Fachseiten und reguläre Dokumente des gemeinsamen Bestands lesen | Verweigert | Verweigert | Erlaubt | Erlaubt |
 | Stammdaten, Finanzen und Kaufprojekte ändern oder Dokumente hochladen | Verweigert | Verweigert | Verweigert | Erlaubt |
 | Bericht oder Bankmappe beauftragen | Verweigert | Verweigert | Erlaubt | Erlaubt |
-| Fertiges PDF oder Originalanlage einer eigenen Bankmappe abrufen | Verweigert | Verweigert | Erlaubt | Erlaubt |
+| Fertiges PDF aus einem eigenen Berichts- oder Bankmappenauftrag abrufen | Verweigert | Verweigert | Erlaubt | Erlaubt |
+| Originalanlage einer eigenen Bankmappe abrufen | Verweigert | Verweigert | Erlaubt | Erlaubt |
 | PDF oder Originalanlage aus einem fremden Auftrag abrufen | Verweigert | Verweigert | Verweigert | Verweigert |
 | Fachlichen TAR-Export abrufen | Verweigert | Verweigert | Verweigert | Erlaubt |
 
-Geschützte HTTP-Routen liefern ohne Sitzung 401 und bei einer Sitzung ohne erforderliche Freigabe 403. PDF- und Bankanlagenrouten behandeln fremde Aufträge wie unbekannte Ressourcen und liefern 404. Originalanlagen sind über den Auftragsschutz abrufbar. Ein Dokument, das zugleich zum gemeinsamen Bestand gehört, unterliegt beim regulären Dokumentabruf weiterhin der dortigen gemeinsamen Leseregel.
+Die HTTP-Routen für Dokumente, Berichte, Bankanlagen und Export liefern ohne Sitzung 401 und bei einer Sitzung ohne erforderliche Freigabe 403. PDF- und Bankanlagenrouten behandeln fremde Aufträge wie unbekannte Ressourcen und liefern 404. Originalanlagen sind über den Auftragsschutz abrufbar. Ein Dokument, das zugleich zum gemeinsamen Bestand gehört, unterliegt beim regulären Dokumentabruf weiterhin der dortigen gemeinsamen Leseregel.
 
 ## Dokumente, Berichte und Aufbewahrung
 
