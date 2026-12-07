@@ -136,8 +136,15 @@ test("verwaltet Bestand, Vertrag und Mietkonditionen mit einem temporären Konto
     await db.user.update({ where: { id: fixture.id }, data: { role: "ADMIN" } });
 
     await page.reload();
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Immobilie archivieren" }).click();
+    const confirm = page.getByRole("dialog", { name: "Immobilie archivieren? Die Historie bleibt erhalten." });
+    await expect(confirm).toBeVisible();
+    await expect(confirm.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(confirm).toBeHidden();
+    await expect(page.getByRole("button", { name: "Immobilie archivieren" })).toBeFocused();
+    await page.getByRole("button", { name: "Immobilie archivieren" }).click();
+    await confirm.getByRole("button", { name: "Immobilie archivieren" }).click();
     await expect(page.getByRole("status")).toHaveText("Datensatz archiviert.");
     await page.goto("/immobilien");
     await page.getByLabel("Suche").fill(fixture.prefix.toLowerCase());
@@ -253,8 +260,8 @@ test("führt einen Vermietungsfall bis zum archivierten Objekt und Stichtags-PDF
     await checkWidth();
 
     await page.goto(propertyPath);
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Immobilie archivieren" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Immobilie archivieren" }).click();
     await expect(page.getByRole("status")).toHaveText("Datensatz archiviert.");
     await page.goto("/berichte?monat=" + month + "&objekt=" + propertyId);
     await page.getByLabel("Berichtstyp").selectOption("ARREARS");

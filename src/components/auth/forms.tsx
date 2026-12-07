@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/modules/authentication/client";
+import { NoticeBox } from "@/components/stammdaten/views";
 
 function navigateAfterAuth(path: string) {
   // Die neue Anfrage soll die aktualisierten Cookies serverseitig prüfen.
@@ -233,7 +234,7 @@ export function SecurityForms() {
         setSessionsRevoked(true);
       })}>{sessionAction.pending ? "Wird widerrufen …" : "Andere Sitzungen widerrufen"}</Button>
       <ErrorMessage message={sessionAction.error} />
-      {sessionsRevoked && <p role="status" className="text-sm text-muted-foreground">Andere Sitzungen wurden widerrufen.</p>}
+      {sessionsRevoked && <NoticeBox>Andere Sitzungen wurden widerrufen.</NoticeBox>}
     </section>
   </div>;
 }

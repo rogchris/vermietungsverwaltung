@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleCheck } from "lucide-react";
 
 export function PageTitle({ title, description, back, action }: {
   title: string; description?: string; back?: { href: string; label: string }; action?: ReactNode;
@@ -66,7 +66,14 @@ const notices: Record<string, string> = {
   kondition: "Neue Mietkondition gespeichert.",
 };
 
+// Einheitliche Erfolgsmeldung nach einer Aktion. Fehler stehen dagegen als role="alert" direkt am Formular.
+export function NoticeBox({ children }: { children: ReactNode }) {
+  return <p role="status" className="flex items-start gap-3 rounded-md border border-success/40 bg-card px-4 py-3 text-sm text-success">
+    <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{children}</span>
+  </p>;
+}
+
 export function Notice({ value }: { value: string | string[] | undefined }) {
   if (typeof value !== "string" || !Object.hasOwn(notices, value)) return null;
-  return <p role="status" className="rounded-md border border-primary/30 bg-card px-4 py-3 text-sm text-primary">{notices[value]}</p>;
+  return <NoticeBox>{notices[value]}</NoticeBox>;
 }

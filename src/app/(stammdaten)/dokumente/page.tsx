@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db";
 import { displayDate } from "@/modules/stammdaten/presentation";
 import { idSchema } from "@/modules/stammdaten/validation";
 import { documentList, documentTargets, documentTypes } from "@/modules/documents/service";
-import { Details, PageTitle, Section } from "@/components/stammdaten/views";
+import { Details, PageTitle, Section, NoticeBox } from "@/components/stammdaten/views";
 import { UploadForm } from "@/components/documents/upload";
 import { Filters } from "@/components/stammdaten/filters";
 import { queryValue, type Search } from "../routing";
@@ -24,7 +24,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
     <Filters action="/dokumente" query={query} placeholder="Dateiname, Beschreibung oder Immobilie" selectors={[
       { name: "objekt", label: "Immobilie", value: propertyId ?? "", choices: [{ value: "", label: "Alle Immobilien" }, ...properties.map((item) => ({ value: item.id, label: item.name }))] },
     ]} />
-    {params.hochgeladen === "1" && <p role="status" className="text-primary">Dokument gespeichert.</p>}
+    {params.hochgeladen === "1" && <NoticeBox>Dokument gespeichert.</NoticeBox>}
     {session.user.role === "ADMIN" && <Section title="Upload">
       {targets && propertyId ? <UploadForm propertyId={propertyId} choices={Object.entries(documentTypes).map(([id, name]) => ({ id, name }))}
         defaults={{ unit: valid(params.einheit), lease: valid(params.vertrag), expense: valid(params.ausgabe) }}

@@ -179,8 +179,8 @@ test("legt ein Kaufobjekt an, speichert Kalkulation und Darlehen und übernimmt 
     await page.getByRole("button", { name: "Darlehen hinzufügen" }).click();
     await expect(page.getByRole("heading", { name: "Synthetisches Darlehen" })).toBeVisible();
     await expect(page.getByText("Finanzierungslücke 0,00 €", { exact: true })).toBeVisible();
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Als Bestandsimmobilie übernehmen" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Als Bestandsimmobilie übernehmen" }).click();
     await expect(page.getByRole("status")).toHaveText("Kaufobjekt in den Bestand übernommen.");
     await page.getByRole("link", { name: "Kaufarchiv öffnen" }).click();
     await expect(page.getByText("Übernommenes Kaufprojekt · archiviert")).toBeVisible();

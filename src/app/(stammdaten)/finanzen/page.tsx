@@ -6,7 +6,7 @@ import { categories, financeSelection, financeView, financeViewQuery, receivable
 import { balance, dueAmount, sumAmounts } from "@/modules/finance/calculation";
 import { financeOptions, financeReport } from "@/modules/finance/report";
 import { displayDate, choices } from "@/modules/stammdaten/presentation";
-import { ActionLink, Details, Notice, PageTitle, Section } from "@/components/stammdaten/views";
+import { ActionLink, Details, Notice, PageTitle, Section, NoticeBox } from "@/components/stammdaten/views";
 import { MasterForm, type Field } from "@/components/stammdaten/form";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { FinanceTotals, PeriodFilter, euro } from "@/components/finance/overview";
@@ -39,7 +39,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
     <PageTitle title="Finanzen" description="Mietforderungen, Zahlungen und Ausgaben je Immobilie." />
     <PeriodFilter href="/finanzen" selection={selection} properties={options.properties} view={view === "forderungen" ? undefined : view} />
     <Notice value={params.meldung} />
-    {saved !== null && <p role="status" className="text-primary">{saved} neue Mietforderungen erzeugt.</p>}
+    {saved !== null && <NoticeBox>{saved} neue Mietforderungen erzeugt.</NoticeBox>}
     <FinanceTotals report={report} />
     {canEdit && <Section title="Buchen">
       <p className="text-sm text-muted-foreground">Forderungen werden für {selection.selected} erzeugt. Zahlungen und Ausgaben erfordern einen Objektfilter.</p>

@@ -5,7 +5,7 @@ import { reportTypes } from "@/modules/reports/content";
 import { jobStatuses, jobTones } from "@/modules/reports/presentation";
 import { choices, displayDate } from "@/modules/stammdaten/presentation";
 import { MasterForm } from "@/components/stammdaten/form";
-import { PageTitle, Section } from "@/components/stammdaten/views";
+import { PageTitle, Section, NoticeBox } from "@/components/stammdaten/views";
 import { PeriodFilter } from "@/components/finance/overview";
 import { RefreshReportJobs } from "@/components/reports/refresh";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -24,7 +24,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
     <PageTitle title="Berichte" description="Druckfertige DIN-A4-Berichte aus den Bestands- und Finanzdaten." />
     <PeriodFilter href="/berichte" selection={selection} properties={properties} />
     <Section title="PDF erstellen">
-      {params.auftrag === "1" && <p role="status" className="text-primary">Bericht beauftragt.</p>}
+      {params.auftrag === "1" && <NoticeBox>Bericht beauftragt.</NoticeBox>}
       <MasterForm action={queueReportAction} hidden={{ id: crypto.randomUUID(), period: selection.selected, propertyId: selection.propertyId ?? "", scope: selection.scope }}
         fields={[{ name: "type", label: "Berichtstyp", type: "select", options: choices(reportTypes).filter((item) => item.value !== "BANK_PACKAGE"), required: true }]} submit="PDF erstellen" />
     </Section>

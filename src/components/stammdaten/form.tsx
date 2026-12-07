@@ -4,6 +4,7 @@ import Link from "next/link";
 import { startTransition, useActionState, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { MasterAction } from "@/modules/stammdaten/form-state";
 
 export type Choice = { value: string; label: string };
@@ -33,6 +34,7 @@ export function MasterForm({ action, fields = [], hidden, cancel, submit = "Spei
   const [dirty, setDirty] = useState(false);
   const busy = useRef(false);
   const error = useRef<HTMLParagraphElement>(null);
+  const [pendingValues, setPendingValues] = useState<FormData | null>(null);
 
   useEffect(() => {
     if (state.message) {
@@ -62,12 +64,24 @@ export function MasterForm({ action, fields = [], hidden, cancel, submit = "Spei
     };
   }, [dirty, pending]);
 
+  function dispatchValues(values: FormData) {
+    busy.current = true;
+    startTransition(() => dispatch(values));
+  }
+
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current || (confirmation && !window.confirm(confirmation))) return;
-    busy.current = true;
+    if (busy.current) return;
     const values = new FormData(event.currentTarget);
-    startTransition(() => dispatch(values));
+    // Gefährliche Aktionen laufen erst nach Bestätigung im Dialog.
+    if (confirmation) setPendingValues(values);
+    else dispatchValues(values);
+  }
+
+  function confirm() {
+    const values = pendingValues;
+    setPendingValues(null);
+    if (values && !busy.current) dispatchValues(values);
   }
 
   return <form method="post" onSubmit={send} onChange={() => setDirty(true)} aria-busy={pending} className="grid gap-4">
@@ -82,6 +96,8 @@ export function MasterForm({ action, fields = [], hidden, cancel, submit = "Spei
       </Button>
       {cancel && <Link href={cancel} className="flex min-h-11 items-center text-sm text-primary underline">Abbrechen</Link>}
     </div>
+    {confirmation && <ConfirmDialog open={pendingValues !== null} message={confirmation} confirmLabel={submit}
+      onConfirm={confirm} onCancel={() => setPendingValues(null)} />}
   </form>;
 }
 
