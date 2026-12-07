@@ -14,6 +14,9 @@ let generatedDay = 0;
 let nextGeneration = 0;
 process.on("SIGTERM", () => { stopping = true; });
 process.on("SIGINT", () => { stopping = true; });
+if (process.env.NODE_ENV === "production" && process.env.CHROMIUM_SANDBOX !== "1") {
+  console.warn("PDF-Worker: Chromium läuft ohne Sandbox. Restrisiko siehe docs/SECURITY.md.");
+}
 while (!stopping) {
   try {
     await writeFile(process.env.WORKER_HEARTBEAT || join(tmpdir(), "vermietung-worker-health"), String(Date.now()));
