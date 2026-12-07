@@ -17,3 +17,13 @@ export function financeSelection(params: Record<string, unknown>) {
   return { selected, start, propertyId, scope, months: scope === "jahr" ? 12 : 1,
     query: "?monat=" + selected + (propertyId ? "&objekt=" + propertyId : "") + (scope === "jahr" ? "&zeitraum=jahr" : "") };
 }
+
+const receivableTones = {
+  Bezahlt: "success", Offen: "neutral", Teilbezahlt: "warning", "Teilbezahlt · überfällig": "danger", Überfällig: "danger",
+  Storniert: "muted", "Nach dem Stichtag gebucht": "muted",
+} as const;
+
+// Ordnet dem Forderungsstatus eine Hervorhebung zu. Unbekannte Werte bleiben neutral statt still als bezahlt zu erscheinen.
+export function receivableTone(status: string) {
+  return Object.hasOwn(receivableTones, status) ? receivableTones[status as keyof typeof receivableTones] : "neutral";
+}

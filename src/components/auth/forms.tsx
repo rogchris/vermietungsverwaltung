@@ -39,7 +39,7 @@ function Field({ label, ...props }: ComponentProps<"input"> & { label: string })
 }
 
 function ErrorMessage({ message }: { message: string }) {
-  return message ? <p role="alert" className="text-sm text-red-300">{message}</p> : null;
+  return message ? <p role="alert" className="text-sm text-danger">{message}</p> : null;
 }
 
 function values(event: FormEvent<HTMLFormElement>) {

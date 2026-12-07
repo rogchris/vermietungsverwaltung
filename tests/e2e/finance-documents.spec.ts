@@ -58,6 +58,14 @@ test("bucht Teilzahlungen, lädt Belege hoch und lädt einen erzeugten PDF-Beric
     await page.getByRole("button", { name: "Betrag zuordnen" }).locator("..").locator("..").getByLabel("Betrag (EUR)").fill("600");
     await page.getByRole("button", { name: "Betrag zuordnen" }).click();
     await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Mietforderungen", exact: true }) }).getByText("300,00 €", { exact: true })).toBeVisible();
+    await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Mietforderungen", exact: true }) })
+      .getByText(/^Teilbezahlt/)).toBeVisible();
+
+    await page.goto("/immobilien/" + crypto.randomUUID());
+    await expect(page.getByRole("heading", { name: "Seite nicht gefunden" })).toBeFocused();
+    await expect(page.getByRole("navigation", { name: "Stammdaten" })).toBeVisible();
+    await page.getByRole("link", { name: "Zum Dashboard" }).click();
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
 
     const due = await db.rentReceivable.findFirstOrThrow({ where: { leaseId, period: new Date(month + "-01") } });
     await recordPayment(user.id, paymentInput.parse({

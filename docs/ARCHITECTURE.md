@@ -4,6 +4,10 @@ Die Webanwendung nutzt den Next.js App Router unter Node.js. PostgreSQL speicher
 
 `src/app` enthält Seiten, Server Actions und Downloads. Wiederverwendbare UI-Bausteine liegen in `src/components`, die Fachlogik in `src/modules` und die technische Infrastruktur in `src/lib`. Die Fachmodule decken unter anderem Stammdaten, Verträge, Finanzen, Dokumente, Berichte, Ankauf und Bankmappen ab.
 
+## Oberfläche
+
+Der Bereich der Stammdaten zeigt beim Laden einen Platzhalter in der Form einer Seite. Die Navigation bleibt dabei bedienbar. Fehlerseiten und die Seite für unbekannte Adressen sind deutschsprachig, setzen den Fokus auf ihre Überschrift und führen zum Dashboard. Die Fehlerseite zeigt keine Fehlermeldung, sondern nur die Fehlerreferenz von Next.js für den Abgleich mit dem Serverprotokoll. Farben für Erfolg, Warnung und Gefahr sind im Theme definiert. Statusabzeichen ergänzen den Text farblich und ersetzen ihn nicht.
+
 ## Entscheidung zur Authentifizierung
 
 Auth.js wurde für Passwortanmeldung mit persistenten, widerrufbaren Sitzungen geprüft. Der Credentials-Provider der stabilen NextAuth-Linie verlangt JWT-Sitzungen. Die Auth.js-Dokumentation überlässt dem Anwender zudem Passwortverwaltung und Ratenbegrenzung. Für diesen Funktionsumfang verwenden wir Better Auth mit Prisma-Adapter, Datenbanksitzungen, Passwortanmeldung, TOTP und Wiederherstellungscodes. Passwort-Hashing und Authentifizierungsprotokolle bleiben in der Bibliothek.

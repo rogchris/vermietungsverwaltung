@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { Prisma } from "../../src/generated/prisma/client";
 import { balance, monthlyRent, receivableStatus } from "../../src/modules/finance/calculation";
 import { paymentInput } from "../../src/modules/finance/validation";
+import { receivableTone } from "../../src/modules/finance/presentation";
 const d = (value: string) => new Prisma.Decimal(value);
 const date = (value: string) => new Date(value);
 
@@ -22,4 +23,11 @@ it("berechnet tagesanteilige Konditionen und rundet die Bestandteile genau einma
 
 it.each(["0", "-1", "1.001", "10e2"])("lehnt ungültige Zahlungen ab (%s)", (amount) => {
   expect(paymentInput.safeParse({ id: crypto.randomUUID(), propertyId: crypto.randomUUID(), receivedOn: "2026-11-01", amount, note: "", allocations: [] }).success).toBe(false);
+});
+
+it("hebt Forderungsstatus farblich hervor und behandelt unbekannte Werte neutral", () => {
+  const states = ["Bezahlt", "Offen", "Teilbezahlt", "Teilbezahlt · überfällig", "Überfällig", "Storniert", "Nach dem Stichtag gebucht"];
+  expect(states.map(receivableTone)).toEqual(["success", "neutral", "warning", "danger", "danger", "muted", "muted"]);
+  expect(receivableTone("constructor")).toBe("neutral");
+  expect(receivableTone("Unbekannt")).toBe("neutral");
 });

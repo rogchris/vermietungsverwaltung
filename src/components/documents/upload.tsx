@@ -47,7 +47,7 @@ export function UploadForm({ propertyId, acquisitionId, choices, targets, defaul
       <label className="grid gap-2 text-sm">Beschreibung<input className={field} name="description" maxLength={500} /></label>
     </fieldset>
     <p className="text-xs text-muted-foreground">PDF, JPEG oder PNG bis 10 MiB. {targets && "Einheit, Mietvertrag oder Ausgabenbeleg können jeweils einzeln zugeordnet werden."}</p>
-    {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+    {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     <Button className="w-fit" type="submit" disabled={pending}>{pending ? "Wird geprüft …" : "Dokument hochladen"}</Button>
   </form>;
 }

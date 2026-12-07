@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { requireAccess } from "@/modules/authentication/access";
 import { berlinToday } from "@/modules/stammdaten/calendar";
-import { categories, financeSelection } from "@/modules/finance/presentation";
+import { categories, financeSelection, receivableTone } from "@/modules/finance/presentation";
 import { balance, dueAmount, sumAmounts } from "@/modules/finance/calculation";
 import { financeOptions, financeReport } from "@/modules/finance/report";
 import { displayDate, choices } from "@/modules/stammdaten/presentation";
 import { ActionLink, Details, Notice, PageTitle, Section } from "@/components/stammdaten/views";
 import { MasterForm, type Field } from "@/components/stammdaten/form";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { FinanceTotals, PeriodFilter, euro } from "@/components/finance/overview";
 import type { Search } from "../routing";
 import { allocationAction, correctionAction, expenseAction, generateAction, paymentAction, reverseAction } from "./actions";
@@ -59,7 +60,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
       {report.dues.map((row) => <article key={row.id} className="grid gap-3 rounded-md border border-border p-4">
         <h3 className="break-words font-semibold">{row.lease.unit.property.name} · {row.lease.unit.label} · {periodLabel(row.period)}</h3>
         <Details entries={[
-          ["Status zum Stichtag", row.status], ["Fällig am", displayDate(row.dueOn)],
+          ["Status zum Stichtag", <StatusBadge key="status" tone={receivableTone(row.status)}>{row.status}</StatusBadge>], ["Fällig am", displayDate(row.dueOn)],
           ["Kaltmiete", euro(row.baseRent)], ["Betriebskosten", euro(row.operating)], ["Heizkosten", euro(row.heating)],
           ["Gesamt", euro(dueAmount(row))], ["Offen zum Stichtag", euro(row.open)], ["Korrekturgrund", row.voidReason],
         ]} />
