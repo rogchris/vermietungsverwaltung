@@ -8,6 +8,16 @@
 - Die Erstinstallation, erfolgreich erzeugte MFA-Sitzungen und Änderungen der Kontosicherheit werden im Auditprotokoll erfasst. Es speichert Ereignis und Benutzerreferenz ohne Passwörter, Tokens oder Dokumenteninhalte.
 - Die Produktionskonfiguration trennt Anwendungs- und Migrationsrolle. ClamAV ist dort für Uploads vorgeschrieben. Monitoring und Backup sind in der Betriebsdokumentation beschrieben.
 
+## Browser-Schutz
+
+`src/proxy.ts` setzt für jede Seite eine Content-Security-Policy mit einer neuen Nonce pro Anfrage. Skripte laufen nur mit dieser Nonce (`'strict-dynamic'`), `eval` ist nur in der Entwicklung erlaubt. Plugins, Einbettung in fremde Seiten und `<base>` sind gesperrt, Formulare dürfen nur an die eigene Herkunft senden. Styles erlauben Inline-Attribute, weil Komponenten einzelne `style`-Attribute setzen. Damit Next.js die Nonce anwenden kann, rendert das Root-Layout jede Seite dynamisch. API-Routen sind vom Proxy ausgenommen. Dateidownloads setzen eine eigene, restriktive CSP. Zusätzlich setzt `next.config.ts` `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` und `Permissions-Policy`.
+
+## PDF-Worker und Chromium-Sandbox
+
+Der Worker rendert Berichte und Bankmappen mit Chromium. In der Produktionskonfiguration ist der Chromium-Sandboxmodus standardmäßig aus (`CHROMIUM_SANDBOX=0`), weil der Container ohne Linux-Capabilities und mit `no-new-privileges` läuft und die Sandbox dort User-Namespaces und ein passendes Seccomp-Profil braucht. Der Worker meldet diesen Zustand beim Start im Protokoll.
+
+Restrisiko: Eine Schwachstelle in Chromium, die über den gerenderten Inhalt ausgelöst wird, wirkt ohne Sandbox direkt im Worker-Prozess. Dieser hat Zugriff auf die Datenbank mit der Anwendungsrolle und auf den privaten Dateispeicher. Gemindert wird das durch: escapte Werte in allen HTML-Vorlagen, deaktiviertes JavaScript, Offline-Kontext mit abgebrochenen Requests, keinen externen Netzwerkzugang, schreibgeschütztes Dateisystem, Speicher- und Prozesslimits sowie gepinnte Playwright- und Chromium-Versionen. Vor einem Einsatz mit echten Mieterdaten entweder die Sandbox nach erfolgreicher Startprobe mit `CHROMIUM_SANDBOX=1` aktivieren (siehe [Deployment](DEPLOYMENT.md)) oder dieses Restrisiko ausdrücklich akzeptieren und Playwright-Updates zeitnah einspielen.
+
 ## Stammdatenzugriff
 
 Vor jedem Rendern einer Stammdatenseite wird die Sitzung serverseitig geprüft. Jede Stammdatenmutation erfordert zusätzlich die Administratorrolle und prüft die Eingaben neu. Das Audit speichert bei einer Mutation nur Aktion, Akteur, Typ und Referenz. Beim späteren Einrichten von Zugriffslogs dürfen Suchparameter mit Kontaktangaben nicht mitgeschrieben werden.
