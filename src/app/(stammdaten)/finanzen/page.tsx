@@ -98,7 +98,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
       </Section>
       <Section title="Rückstände">
         {!report.arrears.length ? empty("Zum Stichtag sind keine überfälligen offenen Forderungen erfasst.") :
-          <FinanceTable label={"Rückstände zum " + displayDate(report.asOf)} columns={[{ label: "Mietverhältnis" }, { label: "Offen", numeric: true }, { label: "Monat" }, { label: "Fällig seit" }]}>
+          <FinanceTable compact label={"Rückstände zum " + displayDate(report.asOf)} columns={[{ label: "Mietverhältnis" }, { label: "Offen", numeric: true }, { label: "Monat" }, { label: "Fällig seit" }]}>
             {report.arrears.map((row) => <tr key={row.id} className="border-b border-border last:border-b-0">
               <td className={cell}><Link href={`/mietvertraege/${row.leaseId}`} className="break-words text-primary underline">{row.lease.unit.property.name} · {row.lease.unit.label}</Link></td>
               <td className={amountCell + " font-semibold text-danger"}>{euro(row.open)}</td>

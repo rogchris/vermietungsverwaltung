@@ -29,6 +29,6 @@ export default async function LeasesPage({ searchParams }: { searchParams: Searc
         displayPeriod(lease.startsOn, lease.endsOn),
       ].filter(Boolean).join(" · "),
       status: leaseStatus(lease.startsOn, lease.endsOn, today),
-    }))} empty={query || state !== "alle" ? "Keine Mietverträge für diese Auswahl." : "Noch keine Mietverträge vorhanden."} />
+    }))} empty={query || state !== "alle" ? "Keine Mietverträge für diese Auswahl." : "Noch keine Mietverträge vorhanden. Mietverträge legst du auf der Seite einer leerstehenden Einheit an."} />
   </>;
 }

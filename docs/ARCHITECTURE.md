@@ -12,6 +12,8 @@ Auf dem Smartphone zeigt die untere Leiste fünf Bereiche. Mieter, Mietverträge
 
 Das Dashboard zeigt oben Kennzahlen zu Vermietung, Leerstand, Cashflow und Rückständen. Darunter listet „Was ist zu tun?“ überfällige offene Mieten, die älteste zuerst, mit Link zum Mietvertrag sowie leerstehende Einheiten. Rückstände gelten wie in der Finanzübersicht zum Stichtag des gewählten Zeitraums.
 
+Solange der Bestand nicht eingerichtet ist, zeigt das Dashboard oben „Erste Schritte“: Immobilie, Einheit, Mieter, Mietvertrag und Mietforderungen. Der Fortschritt ergibt sich allein aus dem Datenbestand und braucht deshalb weder Schema noch eigenen Zustand. Die Liste verschwindet, sobald alle Schritte erledigt sind. Ein Schritt verlinkt nur, wenn seine Voraussetzung erfüllt ist. Betrachter sehen den Fortschritt ohne Links, weil nur Administratoren anlegen dürfen.
+
 Die Finanzübersicht teilt Forderungen mit Rückständen, Zahlungen und Ausgaben in Tabs. Jeder Tab ist ein Link mit dem Parameter `ansicht` und funktioniert ohne JavaScript. Der Zeitraumfilter und die Formulare behalten den Tab. Erfasste Zahlungen und Ausgaben führen in ihren Tab. Buchen und Summen stehen über den Tabs. Forderungen, Rückstände und Ausgaben erscheinen als horizontal scrollbare Tabellen mit aufklappbaren Details. Betrag und Status stehen vorn, damit sie auch auf dem Smartphone ohne Scrollen sichtbar sind. Zahlungen bleiben wegen ihrer Zuordnungen Karten.
 
 ## Entscheidung zur Authentifizierung

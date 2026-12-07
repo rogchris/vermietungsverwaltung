@@ -8,16 +8,18 @@ import { displayDate } from "@/modules/stammdaten/presentation";
 import { PageTitle, RecordList, Section } from "@/components/stammdaten/views";
 import { FinanceTotals, PeriodFilter, euro } from "@/components/finance/overview";
 import { KpiTiles } from "@/components/dashboard/kpi";
+import { OnboardingChecklist } from "@/components/dashboard/onboarding";
+import { onboardingProgress } from "@/modules/onboarding/service";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { Search } from "../routing";
 
 const shown = 5;
 
 export default async function DashboardPage({ searchParams }: { searchParams: Search }) {
-  const [, params] = await Promise.all([requireAccess(), searchParams]);
+  const [session, params] = await Promise.all([requireAccess(), searchParams]);
   const selection = financeSelection(params);
-  const [data, properties] = await Promise.all([
-    dashboardData(selection.start, selection.months, selection.propertyId),
+  const [data, steps, properties] = await Promise.all([
+    dashboardData(selection.start, selection.months, selection.propertyId), onboardingProgress(),
     getDb().property.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   const { report, totals, arrears, vacantUnits } = data;
@@ -26,6 +28,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
 
   return <>
     <PageTitle title="Dashboard" description="Bestand und Finanzlage im gewählten Zeitraum." />
+    {steps.some((step) => !step.done) && <OnboardingChecklist steps={steps} canEdit={session.user.role === "ADMIN"} />}
     <PeriodFilter href="/dashboard" selection={selection} properties={properties} />
     <KpiTiles items={[
       { label: "Vermietet", value: `${totals.rented} von ${totals.units}`, tone: "neutral",
