@@ -27,3 +27,16 @@ const receivableTones = {
 export function receivableTone(status: string) {
   return Object.hasOwn(receivableTones, status) ? receivableTones[status as keyof typeof receivableTones] : "neutral";
 }
+
+export const financeViews = { forderungen: "Forderungen", zahlungen: "Zahlungen", ausgaben: "Ausgaben" } as const;
+export type FinanceView = keyof typeof financeViews;
+
+// Liest den Tab der Finanzübersicht. Unbekannte Werte führen auf die Forderungen statt auf eine leere Seite.
+export function financeView(params: Record<string, unknown>): FinanceView {
+  const value = params.ansicht;
+  return typeof value === "string" && Object.hasOwn(financeViews, value) ? value as FinanceView : "forderungen";
+}
+
+export function financeViewQuery(query: string, view: FinanceView) {
+  return view === "forderungen" ? query : query + "&ansicht=" + view;
+}

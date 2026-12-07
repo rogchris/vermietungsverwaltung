@@ -225,7 +225,9 @@ test("führt einen Vermietungsfall bis zum archivierten Objekt und Stichtags-PDF
     await expect(assignment.getByRole("alert")).toContainText("Zahlungsbetrag reicht nicht aus");
     await assignment.getByLabel("Betrag (EUR)").fill("500");
     await page.getByRole("button", { name: "Betrag zuordnen" }).click();
+    await expect(page.getByRole("button", { name: "Betrag zuordnen" })).toHaveCount(0);
     await expect(page.getByRole("status")).toHaveText("Änderung gespeichert.");
+    await page.getByRole("navigation", { name: "Finanzbereiche" }).getByRole("link", { name: /^Forderungen/ }).click();
     const arrears = page.locator("section").filter({ has: page.getByRole("heading", { name: "Rückstände", exact: true }) });
     await expect(arrears.getByText("400,00 €")).toBeVisible();
     await expect(arrears.getByText("700,00 €")).toBeVisible();

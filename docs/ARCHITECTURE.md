@@ -10,6 +10,8 @@ Der Bereich der Stammdaten zeigt beim Laden einen Platzhalter in der Form einer 
 
 Das Dashboard zeigt oben Kennzahlen zu Vermietung, Leerstand, Cashflow und Rückständen. Darunter listet „Was ist zu tun?“ überfällige offene Mieten, die älteste zuerst, mit Link zum Mietvertrag sowie leerstehende Einheiten. Rückstände gelten wie in der Finanzübersicht zum Stichtag des gewählten Zeitraums.
 
+Die Finanzübersicht teilt Forderungen mit Rückständen, Zahlungen und Ausgaben in Tabs. Jeder Tab ist ein Link mit dem Parameter `ansicht` und funktioniert ohne JavaScript. Der Zeitraumfilter und die Formulare behalten den Tab. Erfasste Zahlungen und Ausgaben führen in ihren Tab. Buchen und Summen stehen über den Tabs. Forderungen, Rückstände und Ausgaben erscheinen als horizontal scrollbare Tabellen mit aufklappbaren Details. Betrag und Status stehen vorn, damit sie auch auf dem Smartphone ohne Scrollen sichtbar sind. Zahlungen bleiben wegen ihrer Zuordnungen Karten.
+
 ## Entscheidung zur Authentifizierung
 
 Auth.js wurde für Passwortanmeldung mit persistenten, widerrufbaren Sitzungen geprüft. Der Credentials-Provider der stabilen NextAuth-Linie verlangt JWT-Sitzungen. Die Auth.js-Dokumentation überlässt dem Anwender zudem Passwortverwaltung und Ratenbegrenzung. Für diesen Funktionsumfang verwenden wir Better Auth mit Prisma-Adapter, Datenbanksitzungen, Passwortanmeldung, TOTP und Wiederherstellungscodes. Passwort-Hashing und Authentifizierungsprotokolle bleiben in der Bibliothek.

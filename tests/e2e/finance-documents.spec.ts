@@ -54,9 +54,15 @@ test("bucht Teilzahlungen, lädt Belege hoch und lädt einen erzeugten PDF-Beric
     await page.locator("details[open]").filter({ hasText: "Zahlung erfassen" }).getByLabel("Betrag (EUR)").fill("600");
     await page.getByRole("button", { name: "Zahlung speichern" }).click();
     await expect(page.getByRole("status")).toHaveText("Änderung gespeichert.");
+    const tabs = page.getByRole("navigation", { name: "Finanzbereiche" });
+    await expect(tabs.getByRole("link", { name: "Zahlungen (1)" })).toHaveAttribute("aria-current", "page");
     await page.getByText("Zahlung bearbeiten", { exact: true }).click();
     await page.getByRole("button", { name: "Betrag zuordnen" }).locator("..").locator("..").getByLabel("Betrag (EUR)").fill("600");
     await page.getByRole("button", { name: "Betrag zuordnen" }).click();
+    // Vollständig zugeordnet: Das Zuordnungsformular entfällt nach der Weiterleitung.
+    await expect(page.getByRole("button", { name: "Betrag zuordnen" })).toHaveCount(0);
+    await tabs.getByRole("link", { name: "Forderungen (1)" }).click();
+    await expect(tabs.getByRole("link", { name: "Forderungen (1)" })).toHaveAttribute("aria-current", "page");
     await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Mietforderungen", exact: true }) }).getByText("300,00 €", { exact: true })).toBeVisible();
     await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Mietforderungen", exact: true }) })
       .getByText(/^Teilbezahlt/)).toBeVisible();
@@ -72,7 +78,7 @@ test("bucht Teilzahlungen, lädt Belege hoch und lädt einen erzeugten PDF-Beric
       id: crypto.randomUUID(), propertyId, receivedOn: "2000-01-03", amount: "150", note: "Synthetische Altzahlung",
       allocations: [{ receivableId: due.id, amount: "100" }],
     }));
-    await page.goto("/finanzen?monat=2000-01&objekt=" + propertyId);
+    await page.goto("/finanzen?monat=2000-01&objekt=" + propertyId + "&ansicht=zahlungen");
     await expect(page.getByRole("heading", { name: "Berichtszeitraum 01.01.2000 – 31.01.2000" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Stichtag 31.01.2000" })).toBeVisible();
     const payments = page.locator("section").filter({ has: page.getByRole("heading", { name: "Zahlungen", exact: true }) });
