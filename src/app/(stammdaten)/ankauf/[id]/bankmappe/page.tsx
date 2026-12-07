@@ -9,10 +9,10 @@ import { displayDate } from "@/modules/stammdaten/presentation";
 import { MasterForm } from "@/components/stammdaten/form";
 import { PageTitle, Section } from "@/components/stammdaten/views";
 import { RefreshReportJobs } from "@/components/reports/refresh";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { jobStatuses, jobTones } from "@/modules/reports/presentation";
 import { detailId, type DetailProps } from "../../../routing";
 import { queueBankPackage } from "./actions";
-
-const statuses = { QUEUED: "In Warteschlange", RUNNING: "Wird erstellt", READY: "Bereit", FAILED: "Fehlgeschlagen" } as const;
 
 export default async function BankPackagePage({ params, searchParams }: DetailProps) {
   const [session, id, query] = await Promise.all([requireAccess(), detailId(params), searchParams]);
@@ -34,7 +34,7 @@ export default async function BankPackagePage({ params, searchParams }: DetailPr
     <PageTitle title="Bankmappe" description={project.name} back={{ href: "/ankauf/" + id, label: "Kaufprojekt" }} />
     {versions.some((version) => version.job.status === "QUEUED" || version.job.status === "RUNNING") && <RefreshReportJobs />}
     {selected && snapshot && <Section title={"Bankmappe · Version " + selected.version}>
-      <p role="status">{statuses[selected.job.status]} · Erstellt am {displayDate(selected.createdAt)}{selected.job.failure ? " · " + selected.job.failure : ""}</p>
+      <p role="status" className="flex flex-wrap items-center gap-2"><StatusBadge tone={jobTones[selected.job.status]}>{jobStatuses[selected.job.status]}</StatusBadge><span>Erstellt am {displayDate(selected.createdAt)}{selected.job.failure ? " · " + selected.job.failure : ""}</span></p>
       <p className="text-sm text-muted-foreground">Projektstand im Snapshot: {snapshot.project.name}.</p>
       {selected.job.status === "READY" && <div className="flex flex-wrap gap-4 text-sm text-primary">
         <a href={"/api/berichte/" + selected.jobId} className="underline" download>Bankmappe herunterladen</a>
@@ -59,8 +59,9 @@ export default async function BankPackagePage({ params, searchParams }: DetailPr
     <Section title="Berichtsversionen">
       {versions.length ? <ul className="grid gap-2">
         {versions.map((version) => <li key={version.jobId}>
-          <Link href={href + "?version=" + version.jobId} className="text-primary underline">
-            Version {version.version} · {displayDate(version.createdAt)} · {statuses[version.job.status]}
+          <Link href={href + "?version=" + version.jobId} className="inline-flex flex-wrap items-center gap-2 text-primary">
+            <span className="underline">Version {version.version} · {displayDate(version.createdAt)}</span>
+            <StatusBadge tone={jobTones[version.job.status]}>{jobStatuses[version.job.status]}</StatusBadge>
           </Link>
         </li>)}
       </ul> : <p className="text-sm text-muted-foreground">Noch keine Bankmappe beauftragt.</p>}

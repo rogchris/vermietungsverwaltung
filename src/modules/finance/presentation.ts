@@ -17,3 +17,26 @@ export function financeSelection(params: Record<string, unknown>) {
   return { selected, start, propertyId, scope, months: scope === "jahr" ? 12 : 1,
     query: "?monat=" + selected + (propertyId ? "&objekt=" + propertyId : "") + (scope === "jahr" ? "&zeitraum=jahr" : "") };
 }
+
+const receivableTones = {
+  Bezahlt: "success", Offen: "neutral", Teilbezahlt: "warning", "Teilbezahlt · überfällig": "danger", Überfällig: "danger",
+  Storniert: "muted", "Nach dem Stichtag gebucht": "muted",
+} as const;
+
+// Ordnet dem Forderungsstatus eine Hervorhebung zu. Unbekannte Werte bleiben neutral statt still als bezahlt zu erscheinen.
+export function receivableTone(status: string) {
+  return Object.hasOwn(receivableTones, status) ? receivableTones[status as keyof typeof receivableTones] : "neutral";
+}
+
+export const financeViews = { forderungen: "Forderungen", zahlungen: "Zahlungen", ausgaben: "Ausgaben" } as const;
+export type FinanceView = keyof typeof financeViews;
+
+// Liest den Tab der Finanzübersicht. Unbekannte Werte führen auf die Forderungen statt auf eine leere Seite.
+export function financeView(params: Record<string, unknown>): FinanceView {
+  const value = params.ansicht;
+  return typeof value === "string" && Object.hasOwn(financeViews, value) ? value as FinanceView : "forderungen";
+}
+
+export function financeViewQuery(query: string, view: FinanceView) {
+  return view === "forderungen" ? query : query + "&ansicht=" + view;
+}

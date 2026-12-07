@@ -7,7 +7,7 @@ import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { getDb } from "../../src/lib/db";
 import { berlinToday } from "../../src/modules/stammdaten/calendar";
-import { recordPayment } from "../../src/modules/finance/service";
+import { generateReceivables, recordPayment } from "../../src/modules/finance/service";
 import { paymentInput } from "../../src/modules/finance/validation";
 import { processNextReport } from "../../src/modules/reports/jobs";
 import { renderPdf } from "../../src/modules/reports/pdf";
@@ -54,17 +54,31 @@ test("bucht Teilzahlungen, lädt Belege hoch und lädt einen erzeugten PDF-Beric
     await page.locator("details[open]").filter({ hasText: "Zahlung erfassen" }).getByLabel("Betrag (EUR)").fill("600");
     await page.getByRole("button", { name: "Zahlung speichern" }).click();
     await expect(page.getByRole("status")).toHaveText("Änderung gespeichert.");
+    const tabs = page.getByRole("navigation", { name: "Finanzbereiche" });
+    await expect(tabs.getByRole("link", { name: "Zahlungen (1)" })).toHaveAttribute("aria-current", "page");
     await page.getByText("Zahlung bearbeiten", { exact: true }).click();
     await page.getByRole("button", { name: "Betrag zuordnen" }).locator("..").locator("..").getByLabel("Betrag (EUR)").fill("600");
     await page.getByRole("button", { name: "Betrag zuordnen" }).click();
+    // Vollständig zugeordnet: Das Zuordnungsformular entfällt nach der Weiterleitung.
+    await expect(page.getByRole("button", { name: "Betrag zuordnen" })).toHaveCount(0);
+    await tabs.getByRole("link", { name: "Forderungen (1)" }).click();
+    await expect(tabs.getByRole("link", { name: "Forderungen (1)" })).toHaveAttribute("aria-current", "page");
     await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Mietforderungen", exact: true }) }).getByText("300,00 €", { exact: true })).toBeVisible();
+    await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Mietforderungen", exact: true }) })
+      .getByText(/^Teilbezahlt/)).toBeVisible();
+
+    await page.goto("/immobilien/" + crypto.randomUUID());
+    await expect(page.getByRole("heading", { name: "Seite nicht gefunden" })).toBeFocused();
+    await expect(page.getByRole("navigation", { name: "Stammdaten" })).toBeVisible();
+    await page.getByRole("link", { name: "Zum Dashboard" }).click();
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
 
     const due = await db.rentReceivable.findFirstOrThrow({ where: { leaseId, period: new Date(month + "-01") } });
     await recordPayment(user.id, paymentInput.parse({
       id: crypto.randomUUID(), propertyId, receivedOn: "2000-01-03", amount: "150", note: "Synthetische Altzahlung",
       allocations: [{ receivableId: due.id, amount: "100" }],
     }));
-    await page.goto("/finanzen?monat=2000-01&objekt=" + propertyId);
+    await page.goto("/finanzen?monat=2000-01&objekt=" + propertyId + "&ansicht=zahlungen");
     await expect(page.getByRole("heading", { name: "Berichtszeitraum 01.01.2000 – 31.01.2000" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Stichtag 31.01.2000" })).toBeVisible();
     const payments = page.locator("section").filter({ has: page.getByRole("heading", { name: "Zahlungen", exact: true }) });
@@ -119,8 +133,16 @@ test("bucht Teilzahlungen, lädt Belege hoch und lädt einen erzeugten PDF-Beric
     expect(bytes.subarray(0, 10).toString()).toBe("daten.json");
     expect(bytes.includes(Buffer.from("demo-beleg-a01.pdf"))).toBe(true);
     expect(bytes.includes(Buffer.from(user.password))).toBe(false);
+    // Eine Forderung aus 2000 ist unabhängig vom Ausführungstag überfällig.
+    await generateReceivables(user.id, new Date("2000-01-01"), propertyId);
     await page.goto("/dashboard?monat=" + month + "&objekt=" + propertyId);
     await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+    const todo = page.locator("section").filter({ has: page.getByRole("heading", { name: "Was ist zu tun?" }) });
+    await expect(todo.getByRole("heading", { name: /^Überfällige Mieten \(\d+\)$/ })).toBeVisible();
+    const oldest = todo.getByRole("link", { name: new RegExp("^" + user.prefix + " · Testeinheit") }).first();
+    await expect(oldest).toContainText("Miete 2000-01");
+    await expect(oldest).toHaveAttribute("href", "/mietvertraege/" + leaseId);
+    await expect(page.getByRole("definition").filter({ hasText: /^zum \d{2}\.\d{2}\.\d{4} · offen gesamt/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
   } finally { await user.dispose(); }
 });
@@ -157,8 +179,8 @@ test("legt ein Kaufobjekt an, speichert Kalkulation und Darlehen und übernimmt 
     await page.getByRole("button", { name: "Darlehen hinzufügen" }).click();
     await expect(page.getByRole("heading", { name: "Synthetisches Darlehen" })).toBeVisible();
     await expect(page.getByText("Finanzierungslücke 0,00 €", { exact: true })).toBeVisible();
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Als Bestandsimmobilie übernehmen" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Als Bestandsimmobilie übernehmen" }).click();
     await expect(page.getByRole("status")).toHaveText("Kaufobjekt in den Bestand übernommen.");
     await page.getByRole("link", { name: "Kaufarchiv öffnen" }).click();
     await expect(page.getByText("Übernommenes Kaufprojekt · archiviert")).toBeVisible();

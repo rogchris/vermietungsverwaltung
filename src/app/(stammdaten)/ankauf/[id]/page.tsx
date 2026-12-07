@@ -10,7 +10,7 @@ import { projectFields, scenarioFields, scenarios, loanFields } from "@/componen
 import { UploadForm } from "@/components/documents/upload";
 import { euro } from "@/components/finance/overview";
 import { MasterForm } from "@/components/stammdaten/form";
-import { ActionLink, Details, Notice, PageTitle, Section } from "@/components/stammdaten/views";
+import { ActionLink, Details, Notice, PageTitle, Section, NoticeBox } from "@/components/stammdaten/views";
 import { archiveLoanAction, convertAction, saveLoanAction, saveScenarioAction, updateProjectAction } from "../actions";
 import { detailId, queryOption, type DetailProps } from "../../routing";
 
@@ -33,7 +33,7 @@ export default async function AcquisitionDetail({ params, searchParams }: Detail
       back={{ href: "/ankauf", label: "Ankauf" }} action={canEdit && !editing && <ActionLink href={href + "?bearbeiten=1"}>Kaufobjekt bearbeiten</ActionLink>} />
     <Notice value={query.meldung} />
     <div><ActionLink href={href + "/bankmappe"}>Bankmappe öffnen</ActionLink></div>
-    {query.hochgeladen === "1" && <p role="status" className="text-primary">Dokument gespeichert.</p>}
+    {query.hochgeladen === "1" && <NoticeBox>Dokument gespeichert.</NoticeBox>}
     {project.acquiredPropertyId && <div><ActionLink href={"/immobilien/" + project.acquiredPropertyId}>Bestandsimmobilie öffnen</ActionLink></div>}
     <Section title="Kaufobjekt">
       {editing ? <MasterForm key={project.version} action={updateProjectAction.bind(null, id)} hidden={version} fields={projectFields(project)} cancel={href} /> :

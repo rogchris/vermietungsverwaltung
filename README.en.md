@@ -6,6 +6,7 @@ Vermietungsverwaltung is a German-language web app for managing rental contracts
 
 ## What it does
 
+- Shows key figures and open tasks on the dashboard. A getting-started checklist guides new users through the setup.
 - Records properties, units and tenants, and keeps a history of lease terms.
 - Generates monthly charges from the active lease terms and records partial payments and expenses. [Finance rules](docs/FINANCE.md)
 - Stores uploads in private storage and runs PDF report jobs in a separate worker.

@@ -6,6 +6,7 @@ Vermietungsverwaltung ist eine deutschsprachige Webanwendung für Mietverträge,
 
 ## Funktionen
 
+- Zeigt im Dashboard Kennzahlen und offene Aufgaben. Neue Nutzer führt eine Checkliste „Erste Schritte“ durch die Einrichtung.
 - Verwaltet Immobilien, Einheiten und Mietvertragsparteien und hält frühere Mietkonditionen fest.
 - Erzeugt Monatsforderungen aus den gültigen Mietkonditionen und erfasst Teilzahlungen und Ausgaben. [Finanzregeln](docs/FINANCE.md)
 - Legt hochgeladene Dokumente im privaten Dateispeicher ab. Ein separater Worker verarbeitet PDF-Berichtsaufträge.

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { startTransition, useActionState, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { MasterAction } from "@/modules/stammdaten/form-state";
 
 export type Choice = { value: string; label: string };
@@ -19,7 +20,7 @@ export type Field = {
   hint?: string;
 };
 
-const inputClass = "min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-primary aria-invalid:border-red-400";
+const inputClass = "min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-primary aria-invalid:border-danger";
 
 export function MasterForm({ action, fields = [], hidden, cancel, submit = "Speichern", confirmation }: {
   action: MasterAction;
@@ -33,6 +34,7 @@ export function MasterForm({ action, fields = [], hidden, cancel, submit = "Spei
   const [dirty, setDirty] = useState(false);
   const busy = useRef(false);
   const error = useRef<HTMLParagraphElement>(null);
+  const [pendingValues, setPendingValues] = useState<FormData | null>(null);
 
   useEffect(() => {
     if (state.message) {
@@ -62,12 +64,24 @@ export function MasterForm({ action, fields = [], hidden, cancel, submit = "Spei
     };
   }, [dirty, pending]);
 
+  function dispatchValues(values: FormData) {
+    busy.current = true;
+    startTransition(() => dispatch(values));
+  }
+
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current || (confirmation && !window.confirm(confirmation))) return;
-    busy.current = true;
+    if (busy.current) return;
     const values = new FormData(event.currentTarget);
-    startTransition(() => dispatch(values));
+    // Gefährliche Aktionen laufen erst nach Bestätigung im Dialog.
+    if (confirmation) setPendingValues(values);
+    else dispatchValues(values);
+  }
+
+  function confirm() {
+    const values = pendingValues;
+    setPendingValues(null);
+    if (values && !busy.current) dispatchValues(values);
   }
 
   return <form method="post" onSubmit={send} onChange={() => setDirty(true)} aria-busy={pending} className="grid gap-4">
@@ -75,13 +89,15 @@ export function MasterForm({ action, fields = [], hidden, cancel, submit = "Spei
     <fieldset disabled={pending} className={fields.length ? "grid min-w-0 gap-4 sm:grid-cols-2" : "hidden"}>
       {fields.map((field) => <FormField key={field.name} field={field} errors={state.errors?.[field.name]} />)}
     </fieldset>
-    {state.message && <p ref={error} tabIndex={-1} role="alert" className="text-sm text-red-300">{state.message}</p>}
+    {state.message && <p ref={error} tabIndex={-1} role="alert" className="text-sm text-danger">{state.message}</p>}
     <div className="flex flex-wrap items-center gap-4">
       <Button type="submit" disabled={pending} className={confirmation ? "border border-border bg-transparent text-foreground hover:bg-background" : undefined}>
         {pending ? "Wird gespeichert …" : submit}
       </Button>
       {cancel && <Link href={cancel} className="flex min-h-11 items-center text-sm text-primary underline">Abbrechen</Link>}
     </div>
+    {confirmation && <ConfirmDialog open={pendingValues !== null} message={confirmation} confirmLabel={submit}
+      onConfirm={confirm} onCancel={() => setPendingValues(null)} />}
   </form>;
 }
 
@@ -122,6 +138,6 @@ function FormField({ field, errors }: { field: Field; errors?: string[] }) {
 function FieldFeedback({ id, hint, errors }: { id: string; hint?: string; errors?: string[] }) {
   return <>
     {hint && <p id={id + "-hint"} className="text-xs text-muted-foreground">{hint}</p>}
-    {errors?.length ? <p id={id + "-error"} className="text-sm text-red-300">{errors[0]}</p> : null}
+    {errors?.length ? <p id={id + "-error"} className="text-sm text-danger">{errors[0]}</p> : null}
   </>;
 }

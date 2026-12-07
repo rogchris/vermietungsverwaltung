@@ -4,6 +4,18 @@ Die Webanwendung nutzt den Next.js App Router unter Node.js. PostgreSQL speicher
 
 `src/app` enthält Seiten, Server Actions und Downloads. Wiederverwendbare UI-Bausteine liegen in `src/components`, die Fachlogik in `src/modules` und die technische Infrastruktur in `src/lib`. Die Fachmodule decken unter anderem Stammdaten, Verträge, Finanzen, Dokumente, Berichte, Ankauf und Bankmappen ab.
 
+## Oberfläche
+
+Der Bereich der Stammdaten zeigt beim Laden einen Platzhalter in der Form einer Seite. Die Navigation bleibt dabei bedienbar. Fehlerseiten und die Seite für unbekannte Adressen sind deutschsprachig, setzen den Fokus auf ihre Überschrift und führen zum Dashboard. Die Fehlerseite zeigt keine Fehlermeldung, sondern nur die Fehlerreferenz von Next.js für den Abgleich mit dem Serverprotokoll. Farben für Erfolg, Warnung und Gefahr sind im Theme definiert. Statusabzeichen ergänzen den Text farblich und ersetzen ihn nicht.
+
+Auf dem Smartphone zeigt die untere Leiste fünf Bereiche. Mieter, Mietverträge, Dokumente und Berichte erreicht man dort über „Mehr“, das dann hervorgehoben ist. Ab der mittleren Breite zeigt die Seitenleiste alle Bereiche direkt und bleibt beim Scrollen stehen. Gefährliche Aktionen wie Archivieren, Stornieren oder Anonymisieren bestätigt man in einem eigenen Dialog. Er nutzt das native `dialog`-Element, startet den Fokus auf „Abbrechen“ und schließt mit Escape. Die Warnung vor ungespeicherten Änderungen bleibt die Abfrage des Browsers, weil sie eine laufende Navigation anhalten muss. Erfolgsmeldungen erscheinen einheitlich als Statusmeldung mit Symbol. Fehler stehen als Alarmmeldung direkt am Formular.
+
+Das Dashboard zeigt oben Kennzahlen zu Vermietung, Leerstand, Cashflow und Rückständen. Darunter listet „Was ist zu tun?“ überfällige offene Mieten, die älteste zuerst, mit Link zum Mietvertrag sowie leerstehende Einheiten. Rückstände gelten wie in der Finanzübersicht zum Stichtag des gewählten Zeitraums.
+
+Solange der Bestand nicht eingerichtet ist, zeigt das Dashboard oben „Erste Schritte“: Immobilie, Einheit, Mieter, Mietvertrag und Mietforderungen. Der Fortschritt ergibt sich allein aus dem Datenbestand und braucht deshalb weder Schema noch eigenen Zustand. Die Liste verschwindet, sobald alle Schritte erledigt sind. Ein Schritt verlinkt nur, wenn seine Voraussetzung erfüllt ist. Betrachter sehen den Fortschritt ohne Links, weil nur Administratoren anlegen dürfen.
+
+Die Finanzübersicht teilt Forderungen mit Rückständen, Zahlungen und Ausgaben in Tabs. Jeder Tab ist ein Link mit dem Parameter `ansicht` und funktioniert ohne JavaScript. Der Zeitraumfilter und die Formulare behalten den Tab. Erfasste Zahlungen und Ausgaben führen in ihren Tab. Buchen und Summen stehen über den Tabs. Forderungen, Rückstände und Ausgaben erscheinen als horizontal scrollbare Tabellen mit aufklappbaren Details. Betrag und Status stehen vorn, damit sie auch auf dem Smartphone ohne Scrollen sichtbar sind. Zahlungen bleiben wegen ihrer Zuordnungen Karten.
+
 ## Entscheidung zur Authentifizierung
 
 Auth.js wurde für Passwortanmeldung mit persistenten, widerrufbaren Sitzungen geprüft. Der Credentials-Provider der stabilen NextAuth-Linie verlangt JWT-Sitzungen. Die Auth.js-Dokumentation überlässt dem Anwender zudem Passwortverwaltung und Ratenbegrenzung. Für diesen Funktionsumfang verwenden wir Better Auth mit Prisma-Adapter, Datenbanksitzungen, Passwortanmeldung, TOTP und Wiederherstellungscodes. Passwort-Hashing und Authentifizierungsprotokolle bleiben in der Bibliothek.

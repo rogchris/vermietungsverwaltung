@@ -28,7 +28,7 @@ async function submit<T>(schema: z.ZodType<T>, form: FormData, operation: (actor
 
 function returnTo(form: FormData) {
   const candidate = form.get("returnTo");
-  return typeof candidate === "string" && /^\/finanzen\?(?:monat=\d{4}-\d{2}|objekt=[\da-f-]{36})(?:&(?:objekt=[\da-f-]{36}|zeitraum=jahr))*$/.test(candidate) ? candidate : "/finanzen";
+  return typeof candidate === "string" && /^\/finanzen\?(?:monat=\d{4}-\d{2}|objekt=[\da-f-]{36})(?:&(?:objekt=[\da-f-]{36}|zeitraum=jahr|ansicht=(?:zahlungen|ausgaben)))*$/.test(candidate) ? candidate : "/finanzen";
 }
 
 export async function generateAction(_: FormState, form: FormData) {

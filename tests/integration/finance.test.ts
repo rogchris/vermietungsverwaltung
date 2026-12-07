@@ -11,6 +11,7 @@ import { dashboardData } from "../../src/modules/dashboard/service";
 import { allocationInput, correctionInput, expenseInput, paymentInput } from "../../src/modules/finance/validation";
 import { masterDataFixture } from "../support/master-data-fixture";
 import { financeFixture } from "../support/finance-fixture";
+import { saveUnit } from "../../src/modules/rental-units/service";
 
 const db = getDb();
 afterAll(() => db.$disconnect());
@@ -122,6 +123,26 @@ it("berücksichtigt Archivierungen am Berliner Stichtag bereits im Dashboard", a
     expect((await dashboardData(new Date("2000-07-01"), 1, propertyId)).inventory).toHaveLength(0);
     await db.property.update({ where: { id: propertyId }, data: { archivedAt: new Date("2000-06-30T12:00:00Z") } });
     expect((await dashboardData(new Date("2000-06-01"), 1, propertyId)).inventory).toHaveLength(0);
+  } finally { await user.dispose(); }
+});
+
+it("listet im Dashboard die ältesten Rückstände zuerst und leerstehende Einheiten", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId, unitId } = await financeFixture(user.id, user.prefix, "2000-01-01");
+    const vacantId = crypto.randomUUID();
+    await saveUnit(user.id, propertyId, vacantId, { label: "Leere Einheit", floor: null, livingArea: "40", rooms: null, status: "VACANT", use: "RESIDENTIAL", features: "", parkingSpaces: 0 });
+    await generateReceivables(user.id, new Date("2000-02-01"), propertyId);
+    await generateReceivables(user.id, new Date("2000-01-01"), propertyId);
+    // Nachträglich erzeugte Forderungen gelten erst ab heute als gebucht. Für den historischen Stichtag auf die Periode setzen.
+    for (const row of await db.rentReceivable.findMany({ where: { lease: { unitId } } }))
+      await db.rentReceivable.update({ where: { id: row.id }, data: { bookedOn: row.period } });
+    const data = await dashboardData(new Date("2000-02-01"), 1, propertyId);
+    expect(data.arrears.map((row) => row.period.toISOString().slice(0, 7))).toEqual(["2000-01", "2000-02"]);
+    expect(data.arrears.map((row) => row.open.toFixed(2))).toEqual(["900.00", "900.00"]);
+    expect(data.vacantUnits).toEqual([{ id: vacantId, label: "Leere Einheit", propertyName: user.prefix }]);
+    expect(data.vacantUnits.some((unit) => unit.id === unitId)).toBe(false);
+    expect(data.totals).toEqual({ units: 2, rented: 1, vacant: 1 });
   } finally { await user.dispose(); }
 });
 

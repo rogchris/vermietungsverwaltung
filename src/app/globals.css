@@ -8,6 +8,9 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-border: var(--border);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
 }
 
 :root {
@@ -19,6 +22,9 @@
   --primary: #bda1ff;
   --primary-foreground: #21143a;
   --border: #413b4c;
+  --success: #86efac;
+  --warning: #fcd34d;
+  --danger: #fca5a5;
 }
 
 body {
