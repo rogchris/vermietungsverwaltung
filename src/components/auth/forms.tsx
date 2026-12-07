@@ -111,7 +111,7 @@ function useCodeWarning(hasCodes: boolean) {
 function RecoveryCodes({ codes }: { codes: string[] }) {
   return <div className="grid gap-2">
     <p className="text-sm text-muted-foreground">Bewahre die Einmalcodes getrennt vom Passwort auf. Sie werden hier einmalig angezeigt.</p>
-    <ul aria-label="Wiederherstellungscodes" className="grid grid-cols-2 gap-2 rounded-md border border-border p-3 font-mono text-sm">
+    <ul aria-label="Wiederherstellungscodes" className="grid grid-cols-2 gap-2 rounded-xl bg-surface p-3 font-mono text-sm">
       {codes.map((code) => <li key={code}>{code}</li>)}
     </ul>
   </div>;
@@ -147,7 +147,7 @@ export function EnrollmentForm() {
   }}>
     {enrollment ? <>
       <p className="text-sm text-muted-foreground">Lege in deiner Authenticator-App einen zeitbasierten Eintrag an und übertrage diesen Schlüssel.</p>
-      <code className="select-all break-all rounded-md bg-background p-3 text-primary" data-testid="totp-secret">{enrollment.secret}</code>
+      <code className="select-all break-all rounded-xl bg-surface p-3 text-primary" data-testid="totp-secret">{enrollment.secret}</code>
       <RecoveryCodes codes={enrollment.codes} />
       <label className="flex items-start gap-2 text-sm">
         <input required type="checkbox" checked={saved} onChange={(event) => setSaved(event.target.checked)} className="mt-1" />

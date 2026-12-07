@@ -11,7 +11,7 @@ export function PageTitle({ title, description, back, action }: {
     </Link>}
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="break-words text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+        <h1 className="break-words text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
         {description && <p className="mt-1 break-words text-sm text-muted-foreground">{description}</p>}
       </div>
       {action}
@@ -20,12 +20,12 @@ export function PageTitle({ title, description, back, action }: {
 }
 
 export function ActionLink({ href, children }: { href: string; children: ReactNode }) {
-  return <Link href={href} className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/85">{children}</Link>;
+  return <Link href={href} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/85">{children}</Link>;
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="grid min-w-0 gap-4 rounded-lg border border-border bg-card p-4 sm:p-6">
-    <h2 className="text-lg font-semibold">{title}</h2>
+  return <section className="grid min-w-0 gap-4 rounded-2xl bg-card p-5 sm:p-6">
+    <h2 className="text-lg font-bold">{title}</h2>
     {children}
   </section>;
 }
@@ -42,10 +42,10 @@ export function Details({ entries }: { entries: [string, ReactNode][] }) {
 export function RecordList({ records, empty }: {
   records: { href: string; title: string; subtitle?: string; status?: string }[]; empty: string;
 }) {
-  if (!records.length) return <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted-foreground">{empty}</p>;
-  return <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+  if (!records.length) return <p className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">{empty}</p>;
+  return <ul className="grid gap-2">
     {records.map(({ href, title, subtitle, status }) => <li key={href}>
-      <Link href={href} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-background">
+      <Link href={href} className="flex min-h-16 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 hover:border-primary/40 hover:bg-surface">
         <div className="grid min-w-0 flex-1 gap-1">
           <span className="break-words font-medium">{title}</span>
           {subtitle && <span className="break-words text-sm text-muted-foreground">{subtitle}</span>}
@@ -68,7 +68,7 @@ const notices: Record<string, string> = {
 
 // Einheitliche Erfolgsmeldung nach einer Aktion. Fehler stehen dagegen als role="alert" direkt am Formular.
 export function NoticeBox({ children }: { children: ReactNode }) {
-  return <p role="status" className="flex items-start gap-3 rounded-md border border-success/40 bg-card px-4 py-3 text-sm text-success">
+  return <p role="status" className="flex items-start gap-3 rounded-2xl border border-success/30 bg-card px-4 py-3 text-sm font-medium text-success">
     <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{children}</span>
   </p>;
 }

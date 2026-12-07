@@ -24,8 +24,8 @@ export function FinanceTotals({ report }: { report: Awaited<ReturnType<typeof fi
 export function PeriodFilter({ href, selection, properties, view }: {
   href: string; selection: ReturnType<typeof financeSelection>; properties: { id: string; name: string }[]; view?: string;
 }) {
-  const field = "min-h-11 min-w-0 w-full rounded-md border border-border bg-background px-3";
-  return <form method="get" action={href} className="grid items-end gap-3 rounded-lg border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
+  const field = "min-h-11 min-w-0 w-full rounded-xl border border-border bg-card px-3";
+  return <form method="get" action={href} className="grid items-end gap-3 rounded-2xl bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
     {view && <input type="hidden" name="ansicht" value={view} />}
     <label className="grid gap-2 text-sm">Monat / Jahr<input className={field} name="monat" type="month" defaultValue={selection.selected} required /></label>
     <label className="grid gap-2 text-sm">Zeitraum<select className={field} name="zeitraum" defaultValue={selection.scope}><option value="monat">Monat</option><option value="jahr">Jahr</option></select></label>

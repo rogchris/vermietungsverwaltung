@@ -51,7 +51,7 @@ export default async function LeasePage({ params, searchParams }: DetailProps) {
     <Section title="Mietkonditionen">
       {adding ? <MasterForm key={lease.version} action={addConditionAction.bind(null, id)} fields={conditionFields(lease.terms[0])} hidden={version} cancel={href} /> :
         canEdit && !editing && <div><ActionLink href={href + "?kondition=1"}>Mietänderung erfassen</ActionLink></div>}
-      {lease.terms.length ? <ol aria-label="Historische Mietkonditionen" className="divide-y divide-border rounded-md border border-border">
+      {lease.terms.length ? <ol aria-label="Historische Mietkonditionen" className="divide-y divide-border rounded-xl border border-border">
         {lease.terms.map((term) => <li key={term.id} className="grid gap-3 p-4">
           <div className="flex flex-wrap justify-between gap-2 text-sm">
             <strong>Gültig ab {displayDate(term.effectiveFrom)}</strong>

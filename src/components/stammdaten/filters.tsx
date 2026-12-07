@@ -9,12 +9,12 @@ export function Filters({ action, query, placeholder, selectors }: {
   placeholder: string;
   selectors: { name: string; label: string; value: string; choices: Choice[] }[];
 }) {
-  return <form action={action} method="get" className="grid items-end gap-3 rounded-lg border border-border bg-card p-4 sm:grid-cols-2 xl:flex">
+  return <form action={action} method="get" className="grid items-end gap-3 rounded-2xl bg-card p-4 sm:grid-cols-2 xl:flex">
     <label className="grid min-w-0 flex-1 gap-2 text-sm font-medium">Suche
       <Input name="q" type="search" defaultValue={query} placeholder={placeholder} maxLength={80} />
     </label>
     {selectors.map(({ name, label, value, choices }) => <label key={name} className="grid gap-2 text-sm font-medium">{label}
-      <select name={name} defaultValue={value} className="min-h-11 rounded-md border border-border bg-background px-3 text-base focus-visible:outline-primary">
+      <select name={name} defaultValue={value} className="min-h-11 rounded-xl border border-border bg-card px-3 text-base focus-visible:outline-primary">
         {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
       </select>
     </label>)}
