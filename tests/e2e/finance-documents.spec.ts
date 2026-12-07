@@ -7,7 +7,7 @@ import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { getDb } from "../../src/lib/db";
 import { berlinToday } from "../../src/modules/stammdaten/calendar";
-import { recordPayment } from "../../src/modules/finance/service";
+import { generateReceivables, recordPayment } from "../../src/modules/finance/service";
 import { paymentInput } from "../../src/modules/finance/validation";
 import { processNextReport } from "../../src/modules/reports/jobs";
 import { renderPdf } from "../../src/modules/reports/pdf";
@@ -127,8 +127,16 @@ test("bucht Teilzahlungen, lädt Belege hoch und lädt einen erzeugten PDF-Beric
     expect(bytes.subarray(0, 10).toString()).toBe("daten.json");
     expect(bytes.includes(Buffer.from("demo-beleg-a01.pdf"))).toBe(true);
     expect(bytes.includes(Buffer.from(user.password))).toBe(false);
+    // Eine Forderung aus 2000 ist unabhängig vom Ausführungstag überfällig.
+    await generateReceivables(user.id, new Date("2000-01-01"), propertyId);
     await page.goto("/dashboard?monat=" + month + "&objekt=" + propertyId);
     await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+    const todo = page.locator("section").filter({ has: page.getByRole("heading", { name: "Was ist zu tun?" }) });
+    await expect(todo.getByRole("heading", { name: /^Überfällige Mieten \(\d+\)$/ })).toBeVisible();
+    const oldest = todo.getByRole("link", { name: new RegExp("^" + user.prefix + " · Testeinheit") }).first();
+    await expect(oldest).toContainText("Miete 2000-01");
+    await expect(oldest).toHaveAttribute("href", "/mietvertraege/" + leaseId);
+    await expect(page.getByRole("definition").filter({ hasText: /^zum \d{2}\.\d{2}\.\d{4} · offen gesamt/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
   } finally { await user.dispose(); }
 });
