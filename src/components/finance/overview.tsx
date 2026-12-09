@@ -11,7 +11,10 @@ export function FinanceTotals({ report }: { report: Awaited<ReturnType<typeof fi
   const lastDay = new Date(report.end.getTime() - 86_400_000);
   const asOf = displayDate(report.asOf);
   return <Section title="Soll, Ist und Cashflow">
-    <p className="text-sm text-muted-foreground">Berichtszeitraum {displayPeriod(report.start, lastDay)} · Stichtag {asOf}</p>
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+      <h3 className="font-medium">Berichtszeitraum {displayPeriod(report.start, lastDay)}</h3>
+      <h3 className="font-medium">Stichtag {asOf}</h3>
+    </div>
     <KpiTiles items={[
       { label: "Sollmiete", value: euro(report.scheduled), tone: "neutral", hint: "gebucht, aktuelle Revisionen" },
       { label: "Eingänge", value: euro(report.received), tone: "neutral", hint: "Zahlungseingänge netto" },
