@@ -1,4 +1,5 @@
-import { Details, Section } from "@/components/stammdaten/views";
+import { Section } from "@/components/stammdaten/views";
+import { KpiTiles } from "@/components/dashboard/kpi";
 import { displayDate, displayDecimal, displayPeriod } from "@/modules/stammdaten/presentation";
 import type { financeReport } from "@/modules/finance/report";
 import type { financeSelection } from "@/modules/finance/presentation";
@@ -8,15 +9,16 @@ export const euro = (value: Parameters<typeof displayDecimal>[0]) => displayDeci
 
 export function FinanceTotals({ report }: { report: Awaited<ReturnType<typeof financeReport>> }) {
   const lastDay = new Date(report.end.getTime() - 86_400_000);
+  const asOf = displayDate(report.asOf);
   return <Section title="Soll, Ist und Cashflow">
-    <h3 className="font-medium">Berichtszeitraum {displayPeriod(report.start, lastDay)}</h3>
-    <Details entries={[
-      ["Gebuchte Sollmiete (aktuelle Revisionen)", euro(report.scheduled)], ["Zahlungseingänge netto", euro(report.received)],
-      ["Ausgaben netto", euro(report.spent)], ["Cashflow", euro(report.cashflow)],
-    ]} />
-    <h3 className="font-medium">Stichtag {displayDate(report.asOf)}</h3>
-    <Details entries={[
-      ["Offene Forderungen zum Stichtag", euro(report.open)], ["Rückstände zum Stichtag", euro(report.overdue)],
+    <p className="text-sm text-muted-foreground">Berichtszeitraum {displayPeriod(report.start, lastDay)} · Stichtag {asOf}</p>
+    <KpiTiles items={[
+      { label: "Sollmiete", value: euro(report.scheduled), tone: "neutral", hint: "gebucht, aktuelle Revisionen" },
+      { label: "Eingänge", value: euro(report.received), tone: "neutral", hint: "Zahlungseingänge netto" },
+      { label: "Ausgaben", value: euro(report.spent), tone: "neutral", hint: "netto im Zeitraum" },
+      { label: "Cashflow", value: euro(report.cashflow), tone: report.cashflow.isNegative() ? "danger" : "success", hint: "Eingänge minus Ausgaben" },
+      { label: "Offene Forderungen", value: euro(report.open), tone: report.open.gt(0) ? "warning" : "success", hint: `zum ${asOf}` },
+      { label: "Rückstände", value: euro(report.overdue), tone: report.overdue.gt(0) ? "danger" : "success", hint: `überfällig zum ${asOf}` },
     ]} />
   </Section>;
 }

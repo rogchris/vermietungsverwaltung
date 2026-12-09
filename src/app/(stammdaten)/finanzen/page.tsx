@@ -124,7 +124,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
           </div>)}
           {canEdit && !row.voidedOn && <details><summary className="cursor-pointer text-sm text-primary">Zahlung bearbeiten</summary>
             <div className="mt-3 grid gap-4">
-              {property?.id !== row.propertyId ? <ActionLink href={"/finanzen?monat=" + selection.selected + "&objekt=" + row.propertyId + "&ansicht=zahlungen"}>Objekt zum Zuordnen auswählen</ActionLink> :
+              {property?.id !== row.propertyId ? <ActionLink href={"/finanzen?monat=" + selection.selected + "&objekt=" + row.propertyId + (selection.scope === "jahr" ? "&zeitraum=jahr" : "") + "&ansicht=zahlungen"}>Objekt zum Zuordnen auswählen</ActionLink> :
                 available.gt(0) && options.openDues.length > 0 && <MasterForm action={allocationAction.bind(null, row.id)} hidden={{ id: crypto.randomUUID(), returnTo }} submit="Betrag zuordnen" fields={[
                   { name: "receivableId", label: "Forderung", required: true, type: "select", options: options.openDues.map((due) => ({ value: due.id, label: due.lease.unit.label + " · " + periodLabel(due.period) + " · " + euro(balance(due, sumAmounts(due.allocations))) })) }, amount(),
                 ]} />}
