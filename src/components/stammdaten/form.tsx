@@ -20,7 +20,7 @@ export type Field = {
   hint?: string;
 };
 
-const inputClass = "min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-primary aria-invalid:border-danger";
+const inputClass = "min-h-11 w-full rounded-xl border border-border bg-card px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-primary aria-invalid:border-danger";
 
 export function MasterForm({ action, fields = [], hidden, cancel, submit = "Speichern", confirmation }: {
   action: MasterAction;
@@ -91,7 +91,7 @@ export function MasterForm({ action, fields = [], hidden, cancel, submit = "Spei
     </fieldset>
     {state.message && <p ref={error} tabIndex={-1} role="alert" className="text-sm text-danger">{state.message}</p>}
     <div className="flex flex-wrap items-center gap-4">
-      <Button type="submit" disabled={pending} className={confirmation ? "border border-border bg-transparent text-foreground hover:bg-background" : undefined}>
+      <Button type="submit" disabled={pending} className={confirmation ? "border border-border bg-card text-foreground hover:bg-surface" : undefined}>
         {pending ? "Wird gespeichert …" : submit}
       </Button>
       {cancel && <Link href={cancel} className="flex min-h-11 items-center text-sm text-primary underline">Abbrechen</Link>}
@@ -113,7 +113,7 @@ function FormField({ field, errors }: { field: Field; errors?: string[] }) {
   if (field.type === "checkboxes") {
     return <fieldset aria-describedby={description} className="grid min-w-0 gap-2 sm:col-span-2">
       <legend className="text-sm font-medium">{label}</legend>
-      <div className="max-h-52 overflow-y-auto rounded-md border border-border">
+      <div className="max-h-52 overflow-y-auto rounded-xl border border-border">
         {field.options?.map((option) => <label key={option.value} className="flex min-h-11 items-center gap-3 border-b border-border px-3 py-2 last:border-b-0">
           <input type="checkbox" name={field.name} value={option.value} defaultChecked={field.checkedValues?.includes(option.value)} />
           <span className="break-words">{option.label}</span>

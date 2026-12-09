@@ -7,19 +7,19 @@ import type { OnboardingStep } from "@/modules/onboarding/steps";
 export function OnboardingChecklist({ steps, canEdit }: { steps: OnboardingStep[]; canEdit: boolean }) {
   const done = steps.filter((step) => step.done).length;
   const next = steps.find((step) => !step.done);
-  return <section aria-labelledby="erste-schritte" className="grid gap-4 rounded-lg border border-primary/40 bg-card p-4 sm:p-6">
+  return <section aria-labelledby="erste-schritte" className="grid gap-4 rounded-2xl bg-card p-5 sm:p-6">
     <div className="grid gap-1">
-      <h2 id="erste-schritte" className="text-lg font-semibold">Erste Schritte</h2>
+      <h2 id="erste-schritte" className="text-lg font-bold">Erste Schritte</h2>
       <p className="text-sm text-muted-foreground">
         {done} von {steps.length} erledigt. {canEdit ? "In dieser Reihenfolge ist der Bestand am schnellsten startklar." :
           "Ein Administrator richtet den Bestand ein. Danach erscheinen hier Kennzahlen und Aufgaben."}
       </p>
-      <div aria-hidden="true" className="mt-2 h-2 rounded bg-border"><div className="h-2 rounded bg-primary" style={{ width: `${(done / steps.length) * 100}%` }} /></div>
+      <div aria-hidden="true" className="mt-2 h-3 overflow-hidden rounded-full bg-border"><div className="h-3 rounded-full bg-primary" style={{ width: `${(done / steps.length) * 100}%` }} /></div>
     </div>
     <ol className="grid gap-2">
       {steps.map((step, index) => {
         const current = step === next;
-        return <li key={step.key} className={cn("flex items-start gap-3 rounded-md border border-border p-3", current && "border-primary bg-background")}>
+        return <li key={step.key} className={cn("flex items-start gap-3 rounded-xl bg-surface p-4", current && "bg-primary-soft ring-1 ring-primary/40")}>
           {step.done ? <CircleCheck className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" /> :
             <span aria-hidden="true" className={cn("grid size-5 shrink-0 place-items-center rounded-full border text-xs tabular-nums",
               current ? "border-primary text-primary" : "border-border text-muted-foreground")}>{index + 1}</span>}

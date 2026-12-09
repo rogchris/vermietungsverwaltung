@@ -22,12 +22,12 @@ export function ConfirmDialog({ open, message, confirmLabel, onConfirm, onCancel
   }, [open]);
 
   return <dialog ref={dialog} aria-labelledby={title} onClose={() => open && onCancel()}
-    className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-border bg-card p-0 text-foreground backdrop:bg-black/60">
+    className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-3xl bg-card p-0 text-foreground shadow-xl backdrop:bg-[#17201d]/50">
     <div className="grid gap-5 p-6">
       <h2 id={title} className="break-words text-lg font-semibold">{message}</h2>
       <div className="flex flex-wrap justify-end gap-3">
-        <Button ref={cancel} type="button" onClick={onCancel} className="border border-border bg-transparent text-foreground hover:bg-background">Abbrechen</Button>
-        <Button type="button" onClick={onConfirm} className="bg-danger text-background hover:bg-danger/90">{confirmLabel}</Button>
+        <Button ref={cancel} type="button" onClick={onCancel} className="border border-border bg-card text-foreground hover:bg-surface">Abbrechen</Button>
+        <Button type="button" onClick={onConfirm} className="bg-danger text-white hover:bg-danger/90">{confirmLabel}</Button>
       </div>
     </div>
   </dialog>;

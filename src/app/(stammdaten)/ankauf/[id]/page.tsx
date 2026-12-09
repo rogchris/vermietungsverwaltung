@@ -50,7 +50,7 @@ export default async function AcquisitionDetail({ params, searchParams }: Detail
       <div className="grid gap-3 lg:grid-cols-3">
         {Object.entries(scenarios).map(([kind, label]) => {
           const result = results.find((item) => item.kind === kind)?.summary;
-          return <div key={kind} className="grid gap-2 rounded-md border border-border p-3 text-sm">
+          return <div key={kind} className="grid gap-2 rounded-xl bg-surface p-3 text-sm">
             <Link href={href + "?szenario=" + kind} className="font-semibold text-primary underline" aria-current={kind === selected ? "page" : undefined}>{label}</Link>
             {result ? <><span>Kapitalbedarf {euro(result.capitalNeeded)}</span><span>Finanzierungslücke {euro(result.gap)}</span><span>Jahres-Cashflow {euro(result.cashflow)}</span></> :
               <span className="text-muted-foreground">Noch keine Annahmen gespeichert.</span>}
@@ -79,7 +79,7 @@ export default async function AcquisitionDetail({ params, searchParams }: Detail
       {!scenario.loans.length && <p className="text-sm text-muted-foreground">Für dieses Szenario sind noch keine Darlehen erfasst.</p>}
       {scenario.loans.map((loan, index) => {
         const plan = chosen.schedules[index];
-        return <article key={loan.id} className="grid gap-3 rounded-md border border-border p-4">
+        return <article key={loan.id} className="grid gap-3 rounded-xl bg-surface p-4">
           <h3 className="font-semibold">{loan.label}</h3>
           <Details entries={[
             ["Darlehensbetrag", euro(loan.principal)], ["Beginn im Finanzierungsmonat", loan.startsMonth],

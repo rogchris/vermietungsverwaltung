@@ -10,7 +10,7 @@ export function UploadForm({ propertyId, acquisitionId, choices, targets, defaul
   const lock = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const field = "min-h-11 w-full min-w-0 rounded-md border border-border bg-background p-2 text-base";
+  const field = "min-h-11 w-full min-w-0 rounded-xl border border-border bg-card p-2 text-base";
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (lock.current) return;

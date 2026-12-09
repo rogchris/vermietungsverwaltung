@@ -45,12 +45,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
       <p className="text-sm text-muted-foreground">Forderungen werden für {selection.selected} erzeugt. Zahlungen und Ausgaben erfordern einen Objektfilter.</p>
       <MasterForm action={generateAction} hidden={{ returnTo: target("forderungen"), period: selection.selected, propertyId: selection.propertyId ?? "" }} submit="Mietforderungen erzeugen" />
       {property && <div className="grid gap-5">
-        <details className="rounded-md border border-border p-4"><summary className="cursor-pointer font-medium">Zahlung erfassen</summary>
+        <details className="rounded-xl bg-surface p-4"><summary className="cursor-pointer font-medium">Zahlung erfassen</summary>
           <div className="mt-4"><MasterForm action={paymentAction} hidden={recordHidden("zahlungen")} fields={[
             moneyDate("receivedOn", "Zahlungseingang"), amount(), { name: "note", label: "Verwendungszweck", maxLength: 500 },
           ]} submit="Zahlung speichern" /></div>
         </details>
-        <details className="rounded-md border border-border p-4"><summary className="cursor-pointer font-medium">Ausgabe erfassen</summary>
+        <details className="rounded-xl bg-surface p-4"><summary className="cursor-pointer font-medium">Ausgabe erfassen</summary>
           <div className="mt-4"><MasterForm action={expenseAction} hidden={recordHidden("ausgaben")} fields={[
             moneyDate("paidOn", "Ausgabedatum"), amount(),
             { name: "category", label: "Kostenkategorie", required: true, type: "select", options: choices(categories) },
@@ -113,7 +113,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
       {!report.payments.length && empty("Keine Zahlungen oder Stornos im gewählten Zeitraum.")}
       {report.payments.map((row) => {
         const available = row.amount.minus(sumAmounts(row.allocations.filter((item) => !item.voidedOn)));
-        return <article key={row.id} className="grid gap-3 rounded-md border border-border p-4">
+        return <article key={row.id} className="grid gap-3 rounded-xl bg-surface p-4">
           <h3 className="break-words font-semibold">{row.property.name} · {displayDate(row.receivedOn)} · {euro(row.amount)}</h3>
           <Details entries={[["Verwendungszweck", row.note || null], ["Aktuell nicht zugeordnet", row.voidedOn ? "Storniert" : euro(available)], ["Storno", row.voidedOn ? displayDate(row.voidedOn) + " · " + row.voidReason : null]]} />
           {row.allocations.map((item) => <div key={item.id} className="border-t border-border pt-2 text-sm">

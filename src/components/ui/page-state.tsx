@@ -8,8 +8,8 @@ function StateFrame({ title, children, actions }: { title: string; children: Rea
   const heading = useRef<HTMLHeadingElement>(null);
   // Der Fokus springt auf die Überschrift, damit Tastatur- und Screenreader-Nutzer den Zustandswechsel bemerken.
   useEffect(() => heading.current?.focus(), []);
-  return <section className="grid gap-4 rounded-lg border border-border bg-card p-6">
-    <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">{title}</h1>
+  return <section className="grid gap-4 rounded-2xl bg-card p-6">
+    <h1 ref={heading} tabIndex={-1} className="text-2xl font-extrabold tracking-tight outline-none">{title}</h1>
     <div className="grid gap-2 text-sm text-muted-foreground">{children}</div>
     <div className="flex flex-wrap items-center gap-4">{actions}</div>
   </section>;

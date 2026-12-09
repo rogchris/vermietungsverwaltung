@@ -35,7 +35,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
     </Section>}
     <Section title="Dateien">
       {!documents.length && <p className="text-sm text-muted-foreground">Keine passenden Dokumente vorhanden.</p>}
-      {documents.map((file) => <article key={file.id} className="grid gap-3 rounded-md border border-border p-4">
+      {documents.map((file) => <article key={file.id} className="grid gap-3 rounded-xl bg-surface p-4">
         <a href={`/api/dokumente/${file.id}`} className="break-all font-medium text-primary underline" download>{file.filename}</a>
         <Details entries={[
           ["Objekt", file.property?.name], ["Dokumenttyp", documentTypes[file.type]], ["Hochgeladen", displayDate(file.createdAt)],

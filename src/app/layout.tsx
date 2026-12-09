@@ -12,16 +12,18 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return <html lang="de">
     <body className="min-h-dvh">
-      <header className="border-b border-border">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-5 py-5 sm:px-8">
-          <Building2 aria-hidden="true" className="size-6 shrink-0 text-primary" />
+      <header>
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 pt-6 sm:px-8">
+          <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
+            <Building2 className="size-5" />
+          </span>
           <div>
-            <p className="text-xs font-semibold tracking-[0.2em] text-muted-foreground uppercase">Immobilienverwaltung</p>
-            <p className="font-semibold">Vermietungs Tool</p>
+            <p className="text-lg font-extrabold tracking-tight">Vermietungs Tool</p>
+            <p className="text-xs font-medium text-muted-foreground">Immobilienverwaltung</p>
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-12">{children}</main>
+      <main className="mx-auto w-full max-w-6xl px-5 py-6 sm:px-8 sm:py-8">{children}</main>
     </body>
   </html>;
 }

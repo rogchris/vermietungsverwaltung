@@ -31,7 +31,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
     <Section title="Meine Berichtsaufträge">
       {!jobs.length && <p className="text-sm text-muted-foreground">Es wurden noch keine Berichte beauftragt.</p>}
       {jobs.some((item) => item.status === "QUEUED" || item.status === "RUNNING") && <RefreshReportJobs />}
-      {jobs.map((job) => <article key={job.id} className="grid gap-2 rounded-md border border-border p-4">
+      {jobs.map((job) => <article key={job.id} className="grid gap-2 rounded-xl bg-surface p-4">
         <h3 className="font-medium">{reportTypes[job.type]}</h3>
         <p className="text-sm text-muted-foreground">{job.property?.name ?? "Gesamter Bestand"} · {job.period.toISOString().slice(0, job.months === 12 ? 4 : 7)} · Erstellt {displayDate(job.createdAt)}</p>
         <div className="flex flex-wrap items-center gap-2 text-sm"><StatusBadge tone={jobTones[job.status]}>{jobStatuses[job.status]}</StatusBadge>{job.failure && <span>{job.failure}</span>}</div>
