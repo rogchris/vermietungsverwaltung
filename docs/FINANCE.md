@@ -20,3 +20,10 @@
 - Nachzahlungen und Gutschriften werden nur gemeinsam mit ihrer Abrechnung storniert. Verrechnete oder ausgezahlte Beträge müssen vorher gelöst werden. Danach kann eine neue Fassung festgeschrieben werden. Das PDF wird je Mietverhältnis aus dem Snapshot erzeugt und trägt den Hinweis „Berechnungshilfe – bitte vor Versand prüfen“. Die Abrechnungsfrist (zwölf Monate nach Jahresende) wird angezeigt.
 - Nicht enthalten sind Verbrauchsabrechnung aus Zählerständen, abweichende Abrechnungszeiträume, Vorwegabzug für Gewerbe, Angaben nach § 35a EStG und Versand per E-Mail.
 
+
+## Bankabgleich per CSV
+
+- Unter **Finanzen → Zahlungen** ein Objekt auswählen und **Bankabgleich** öffnen. Ein Administratorkonto mit bestätigter Anmeldung kann eine UTF-8-Datei mit Semikolon, höchstens 256 KB und bis zu 250 Umsätzen als Vorschau laden. Die Kopfzeile lautet `Umsatz-ID;Buchungsdatum;Betrag;Währung;Verwendungszweck`.
+- Beispiel mit synthetischen Angaben: `K1-4711;01.12.2026;600,00;EUR;Miete Dezember`. Das Datum kann auch als `2026-12-01` angegeben werden. Beträge ohne Tausendertrennzeichen verwenden. Negative EUR-Umsätze überspringt der Import.
+- Pro Bankumsatz dieselbe eindeutige ID auch in überlappenden Auszügen verwenden. Stammt die ID aus einem Nummernkreis je Konto, ein stabiles Kontokürzel voranstellen. Die Anwendung speichert den Hash der ID an der Zahlung. Er bleibt nach einem Storno erhalten und verhindert eine erneute Buchung aus dem Import. Manuell gebuchte Zahlungen haben keine Import-ID und müssen vor der Bestätigung abgeglichen werden.
+- Die Vorschau schreibt keine Buchungen. Ist genau eine offene Mietforderung des Buchungsmonats im gewählten Objekt betragsgleich, zeigt die App sie als Vorschlag. Die Forderung und den Zuordnungsbetrag bestätigt der Administrator pro Zahlung. Die Anwendung prüft den noch offenen Betrag erneut und schreibt Zahlung, Zuordnung und Audit gemeinsam. Ein Restbetrag bleibt unverteiltes Guthaben.

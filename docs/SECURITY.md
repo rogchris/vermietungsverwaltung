@@ -34,3 +34,7 @@ Die HTTP-Routen für Dokumente, Berichte, Bankanlagen und Export liefern ohne Si
 Uploads begrenzen die Anfragegröße und prüfen Dateisignatur, Dateityp, Berechtigung und Zuordnung. Dateien erhalten zufällige Speichernamen. Browserdownloads erfordern eine gültige Sitzung und unterbinden Zwischenspeicherung. PDF-Aufträge sind an ihr Konto gebunden. Der vollständige TAR-Export erfordert die Administratorrolle und enthält fachliche Daten, Dokumente, PDFs und Kontoprofile ohne Zugangsdaten. Die Zugangsdaten und Sitzungsgeheimnisse sind ausschließlich im entsprechend geschützten Betriebsbackup enthalten.
 
 Vor einer Anonymisierung prüft der Betreiber fachliche Aufbewahrung, offene Vorgänge, Verträge und verbundene Dateien. Die App entfernt nach ausdrücklicher Bestätigung die Kontaktfelder eines archivierten Mieters. Historische Verträge und Finanzreferenzen bleiben erhalten. Dokumente, erzeugte PDFs und Backups werden gesondert nach der festgelegten Aufbewahrungsregel geprüft. Die App führt keine automatische Löschung dieser Unterlagen durch.
+
+## Bankabgleich
+
+Nur Administratoren mit bestätigter Anmeldung können eine CSV-Vorschau laden oder einen Bankumsatz bestätigen. Die CSV-Datei wird für die Vorschau eingelesen und nicht abgelegt. Bei Bestätigung speichert die Anwendung den Verwendungszweck im Zahlungseintrag und den Hash der Umsatz-ID zur Dublettenprüfung. CSV-Inhalte und Verwendungszwecke werden nicht protokolliert.

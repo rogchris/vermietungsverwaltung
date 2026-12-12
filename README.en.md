@@ -7,6 +7,7 @@ Vermietungsverwaltung is a German-language web app for managing rental contracts
 ## What it does
 
 - Shows key figures and open tasks on the dashboard. A getting-started checklist guides new users through the setup.
+- Reconciles EUR bank credits against open receivables using a CSV preview and manual confirmation. [Bank reconciliation](docs/FINANCE.md#bankabgleich-per-csv)
 - Records properties, units and tenants, and keeps a history of lease terms.
 - Generates monthly charges from the active lease terms and records partial payments and expenses. [Finance rules](docs/FINANCE.md)
 - Prepares the annual service charge statement per lease: cost types under the German BetrKV, allocation keys per property, heating costs taken from the metering service, a locked final version that books the balance due or credit, and a PDF. Consumption billing from meter readings is not included. [Finance rules](docs/FINANCE.md#nebenkostenabrechnung)

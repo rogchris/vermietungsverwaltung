@@ -318,6 +318,7 @@ model Payment {
   createdAt             DateTime             @default(now())
   voidedOn              DateTime?            @db.Date
   voidReason            String?
+  bankImportKey         String?              @unique
   origin                PaymentOrigin        @default(BANK)
   settlementStatementId String?
   settlementStatement   SettlementStatement? @relation(fields: [settlementStatementId], references: [id], onDelete: Restrict)

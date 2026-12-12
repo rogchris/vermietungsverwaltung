@@ -60,10 +60,13 @@ async function allocate(tx: Prisma.TransactionClient, actor: string, paymentId: 
   await audit(tx, actor, "payment.allocated", "Allocation", id);
 }
 
-export function recordPayment(actor: string, data: z.output<typeof paymentInput>) {
+export function recordPayment(actor: string, data: z.output<typeof paymentInput> & { bankImportKey?: string }) {
   const { allocations, ...entry } = data;
   if (entry.receivedOn > berlinToday()) throw error("Das Zahlungsdatum liegt in der Zukunft.");
   return writeMasterData(async (tx) => {
+    if (entry.bankImportKey && await tx.payment.findUnique({ where: { bankImportKey: entry.bankImportKey }, select: { id: true } })) {
+      throw error("Dieser Bankumsatz wurde bereits verarbeitet.");
+    }
     const previous = await tx.payment.findUnique({ where: { id: entry.id } });
     if (previous) {
       if (previous.propertyId !== entry.propertyId || !previous.amount.eq(entry.amount) ||
