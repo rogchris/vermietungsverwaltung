@@ -4,6 +4,7 @@ import { dueAmount, periodBounds } from "@/modules/finance/calculation";
 import { financeReport } from "@/modules/finance/report";
 import { categories } from "@/modules/finance/presentation";
 import { keyLabel } from "@/modules/settlement/calculation";
+import { openAdvances } from "@/modules/settlement/loader";
 import { berlinToday } from "@/modules/stammdaten/calendar";
 import { displayDate, displayDecimal, displayPeriod, propertyTypes, unitStatuses, unitUses } from "@/modules/stammdaten/presentation";
 
@@ -27,6 +28,7 @@ async function reportTables(job: ReportJob): Promise<Table[]> {
     } });
     const { settlement, lease } = statement;
     const result = statement.result;
+    const open = (await openAdvances(settlement.propertyId, settlement.year))[lease.id];
     return [
       { title: "Abrechnung", columns: ["Angabe", "Wert"], rows: [
         ["Mietpartei", lease.tenants.map(({ tenant }) => tenant.firstName + " " + tenant.lastName).join(", ") || "–"],
@@ -39,6 +41,7 @@ async function reportTables(job: ReportJob): Promise<Table[]> {
       { title: "Ergebnis", columns: ["Position", "Betrag"], rows: [
         ["Ihre Kosten", money(statement.totalCosts)], ["Geleistete Vorauszahlungen (gebucht)", money(statement.advances)],
         [result.isNegative() ? "Guthaben" : "Nachzahlung", money(result.abs())],
+        ...(open?.gt(0) ? [["Davon noch offene Vorauszahlungen (Stand " + displayDate(berlinToday()) + ", bleiben als Forderung bestehen)", money(open)]] : []),
       ] },
       { title: "Hinweis", columns: ["Hinweis"], rows: [["Berechnungshilfe – bitte vor Versand prüfen."]] },
     ];

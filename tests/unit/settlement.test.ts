@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Prisma } from "../../src/generated/prisma/client";
 import type { ChargeMode, OperatingCostType } from "../../src/generated/prisma/enums";
-import { settlementDeadline, settlementDraft, type DraftInput } from "../../src/modules/settlement/calculation";
+import { advanceShare, settlementDeadline, settlementDraft, type DraftInput } from "../../src/modules/settlement/calculation";
 
 const d = (value: string) => new Prisma.Decimal(value);
 const day = (value: string) => new Date(value + "T00:00:00.000Z");
@@ -99,4 +99,26 @@ it("meldet einen leeren Entwurf ohne Vorauszahlungen", () => {
 
 it("nennt die Abrechnungsfrist", () => {
   expect(settlementDeadline(2026).toISOString().slice(0, 10)).toBe("2027-12-31");
+});
+
+it("rechnet bei Wechsel von Pauschale zu Vorauszahlung nur die Vorauszahlungsmonate an", () => {
+  const a = lease("A", "2020-01-01", null, { terms: [["2020-01-01", "FLAT_RATE", "FLAT_RATE"], ["2025-07-01", "ADVANCE", "ADVANCE"]] });
+  const receivables = Array.from({ length: 12 }, (_, month) => ({ period: new Date(Date.UTC(2025, month, 1)), operating: d("100"), heating: d("50") }));
+  const terms = a.terms.map((term) => ({ ...term, operatingCosts: d("100"), heatingCosts: d("50") }));
+  const share = advanceShare({ ...a, terms }, receivables);
+  expect([share.operating.toFixed(2), share.heating.toFixed(2)]).toEqual(["600.00", "300.00"]);
+});
+
+it("rechnet Heizkosten laut Messdienst nur anteilig für Vorauszahlungstage ab", () => {
+  const a = lease("A", "2020-01-01", null, { terms: [["2020-01-01", "ADVANCE", "FLAT_RATE"], ["2025-07-01", "ADVANCE", "ADVANCE"]] });
+  const draft = settlementDraft(input({ leases: [a], heating: { [a.id]: d("365") } }));
+  const heating = draft.statements[0].lines.find((line) => line.costType === "HEATING");
+  expect(heating?.amount.toFixed(2)).toBe("184.00");
+});
+
+it("blockiert den Personenschlüssel, wenn einem Mietverhältnis ohne Abrechnung die Personenzahl fehlt", () => {
+  const a = lease("A", "2020-01-01", null, { persons: [["2020-01-01", 2]] });
+  const b = lease("B", "2020-01-01", null, { terms: [["2020-01-01", "FLAT_RATE"]] });
+  const draft = settlementDraft(input({ leases: [a, b], keys: { WASTE: "PERSONS" }, expenses: [cost("WASTE", "500")] }));
+  expect(draft.blockers).toContain("Personenzahl für B fehlt.");
 });

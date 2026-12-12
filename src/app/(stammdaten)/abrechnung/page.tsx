@@ -29,7 +29,7 @@ export default async function SettlementPage({ searchParams }: { searchParams: S
 
   const filter = <form method="get" action="/abrechnung" className="grid items-end gap-3 rounded-2xl bg-card p-4 sm:grid-cols-3">
     <label className="grid gap-2 text-sm">Immobilie<select className={field} name="objekt" defaultValue={property?.id ?? ""} required>
-      <option value="" disabled>Bitte wählen</option>{properties.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+      <option value="" disabled>Bitte wählen</option>{properties.map((row) => <option key={row.id} value={row.id}>{row.name}{row.archived ? " (archiviert)" : ""}</option>)}
     </select></label>
     <label className="grid gap-2 text-sm">Abrechnungsjahr<select className={field} name="jahr" defaultValue={String(year)}>
       {years.map((value) => <option key={value} value={value}>{value}</option>)}

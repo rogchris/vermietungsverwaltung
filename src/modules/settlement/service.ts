@@ -65,7 +65,8 @@ export async function finalizeSettlement(actor: string, propertyId: string, year
       const last = await tx.settlement.aggregate({ where: { propertyId, year }, _max: { version: true } });
       const settlement = await tx.settlement.create({ data: { propertyId, year, version: (last._max.version ?? 0) + 1, settledOn: today } });
       await audit(tx, actor, "settlement.finalized", "Settlement", settlement.id);
-      const period = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+      // Die Nachzahlung gehört zum Dezember des Abrechnungsjahres. So kollidieren mehrere Jahre nicht im selben Buchungsmonat.
+      const period = new Date(Date.UTC(year, 11, 1));
       for (const statement of draft.statements) {
         const saved = await tx.settlementStatement.create({ data: {
           settlementId: settlement.id, leaseId: statement.leaseId, days: statement.days,
@@ -92,7 +93,7 @@ export async function finalizeSettlement(actor: string, propertyId: string, year
       return settlement.id;
     });
   } catch (cause) {
-    if (cause instanceof Prisma.PrismaClientKnownRequestError && cause.code === "P2002") throw error(duplicate);
+    if (cause instanceof Prisma.PrismaClientKnownRequestError && cause.code === "P2002" && JSON.stringify(cause.meta ?? {}).includes("Settlement")) throw error(duplicate);
     throw cause;
   }
 }

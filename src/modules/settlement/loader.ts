@@ -2,7 +2,7 @@ import { getDb } from "@/lib/db";
 import { Prisma } from "@/generated/prisma/client";
 import { balance, sumAmounts } from "@/modules/finance/calculation";
 import { berlinToday } from "@/modules/stammdaten/calendar";
-import type { DraftInput } from "./calculation";
+import { advanceShare, type DraftInput } from "./calculation";
 
 type Client = Prisma.TransactionClient;
 const zero = new Prisma.Decimal(0);
@@ -17,7 +17,7 @@ export async function loadDraftInput(propertyId: string, year: number, client?: 
     client.rentalUnit.findMany({ where: { propertyId, OR: [{ status: { not: "ARCHIVED" } }, { leases: { some: overlapsYear } }] },
       select: { id: true, label: true, livingArea: true }, orderBy: { label: "asc" } }),
     client.lease.findMany({ where: { unit: { propertyId }, ...overlapsYear }, include: {
-      terms: { select: { effectiveFrom: true, operatingMode: true, heatingMode: true } },
+      terms: { select: { effectiveFrom: true, operatingMode: true, heatingMode: true, operatingCosts: true, heatingCosts: true } },
       occupancy: { select: { effectiveFrom: true, persons: true } },
       tenants: { select: { tenant: { select: { firstName: true, lastName: true } } }, orderBy: { tenant: { lastName: "asc" } } },
     }, orderBy: { startsOn: "asc" } }),
@@ -26,17 +26,14 @@ export async function loadDraftInput(propertyId: string, year: number, client?: 
     client.costAllocationKey.findMany({ where: { propertyId }, select: { costType: true, key: true } }),
     client.heatingCharge.findMany({ where: { year, lease: { unit: { propertyId } } }, select: { leaseId: true, amount: true } }),
     client.rentReceivable.findMany({ where: { kind: "RENT", voidedOn: null, period: range, lease: { unit: { propertyId } } },
-      select: { leaseId: true, operating: true, heating: true } }),
+      select: { leaseId: true, period: true, operating: true, heating: true } }),
   ]);
-  const advances: DraftInput["advances"] = {};
-  for (const row of receivables) {
-    const entry = advances[row.leaseId] ??= { operating: zero, heating: zero };
-    entry.operating = entry.operating.plus(row.operating);
-    entry.heating = entry.heating.plus(row.heating);
-  }
+  const advances: DraftInput["advances"] = Object.fromEntries(leases.map((lease) =>
+    [lease.id, advanceShare(lease, receivables.filter((row) => row.leaseId === lease.id))]));
   return {
     year, units, advances,
-    leases: leases.map((lease) => ({ id: lease.id, unitId: lease.unitId, startsOn: lease.startsOn, endsOn: lease.endsOn, terms: lease.terms, occupancy: lease.occupancy,
+    leases: leases.map((lease) => ({ id: lease.id, unitId: lease.unitId, startsOn: lease.startsOn, endsOn: lease.endsOn, occupancy: lease.occupancy,
+      terms: lease.terms.map(({ effectiveFrom, operatingMode, heatingMode }) => ({ effectiveFrom, operatingMode, heatingMode })),
       parties: lease.tenants.map(({ tenant }) => `${tenant.firstName} ${tenant.lastName}`) })),
     expenses: expenses.map((row) => ({ id: row.id, amount: row.amount, costType: row.operatingCostType, note: row.operatingCostNote, unitId: row.unitId })),
     keys: Object.fromEntries(keys.map((row) => [row.costType, row.key])),
@@ -60,8 +57,10 @@ export async function openAdvances(propertyId: string, year: number) {
   return open;
 }
 
-export function settlementProperties() {
-  return getDb().property.findMany({ where: { archivedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+// Archivierte Immobilien bleiben wählbar, damit Schlussabrechnungen und frühere Fassungen erreichbar sind.
+export async function settlementProperties() {
+  const rows = await getDb().property.findMany({ select: { id: true, name: true, archivedAt: true }, orderBy: [{ archivedAt: { sort: "asc", nulls: "first" } }, { name: "asc" }] });
+  return rows.map((row) => ({ id: row.id, name: row.name, archived: !!row.archivedAt }));
 }
 
 export function settlementHistory(propertyId: string, year: number) {

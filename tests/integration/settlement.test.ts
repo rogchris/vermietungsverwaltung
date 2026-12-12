@@ -6,7 +6,7 @@ import { financeReport } from "../../src/modules/finance/report";
 import { enqueueReport } from "../../src/modules/reports/jobs";
 import { reportHtml } from "../../src/modules/reports/content";
 import { berlinToday } from "../../src/modules/stammdaten/calendar";
-import { loadDraftInput } from "../../src/modules/settlement/loader";
+import { loadDraftInput, settlementProperties } from "../../src/modules/settlement/loader";
 import { heatingInput } from "../../src/modules/settlement/validation";
 import { assignPayment, correctReceivable, generateReceivables, payOutCredit, recordExpense, recordPayment, reverseEntry, runFinanceWrite } from "../../src/modules/finance/service";
 import { correctionInput, expenseInput, paymentInput } from "../../src/modules/finance/validation";
@@ -157,6 +157,8 @@ it("rendert die Abrechnung aus dem Snapshot", async () => {
     expect(html).toContain("1.500,00 €");
     expect(html).toContain("Nachzahlung");
     expect(html).toContain("Berechnungshilfe – bitte vor Versand prüfen.");
+    expect(html).toContain("Davon noch offene Vorauszahlungen");
+    expect(html).toContain("1.200,00 €");
     expect(() => enqueueReport(user.id, crypto.randomUUID(), propertyId, "SETTLEMENT", new Date("2000-01-01"), 12)).toThrow("Bitte die Nebenkostenabrechnung aus der Abrechnung erstellen.");
   } finally { await user.dispose(); }
 });
@@ -225,5 +227,28 @@ it("storniert Nachzahlungen und Guthaben nur über die Abrechnung", async () => 
     const id = await finalizeSettlement(user.id, credit.propertyId, 2000);
     const payment = await db.payment.findFirstOrThrow({ where: { settlementStatement: { settlementId: id } } });
     await expect(reverseEntry(user.id, "payment", payment.id, "Synthetisch")).rejects.toThrow(message);
+  } finally { await user.dispose(); }
+});
+
+it("schreibt zwei Abrechnungsjahre im selben Monat mit je einer Nachzahlung fest", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId, leaseId } = await financeFixture(user.id, user.prefix, "1999-01-01");
+    for (let month = 0; month < 24; month++) await generateReceivables(user.id, new Date(Date.UTC(1999, month, 1)), propertyId);
+    await recordExpense(user.id, water(propertyId, "1999-06-01", "1500"));
+    await recordExpense(user.id, water(propertyId, "2000-06-01", "1500"));
+    await finalizeSettlement(user.id, propertyId, 1999);
+    await finalizeSettlement(user.id, propertyId, 2000);
+    const rows = await db.rentReceivable.findMany({ where: { leaseId, kind: "SETTLEMENT", voidedOn: null }, orderBy: { period: "asc" } });
+    expect(rows.map((row) => row.period.toISOString().slice(0, 7))).toEqual(["1999-12", "2000-12"]);
+  } finally { await user.dispose(); }
+});
+
+it("bietet archivierte Immobilien für die Schlussabrechnung an", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId } = await financeFixture(user.id, user.prefix, "2000-01-01");
+    await db.property.update({ where: { id: propertyId }, data: { archivedAt: new Date() } });
+    expect((await settlementProperties()).find((row) => row.id === propertyId)?.archived).toBe(true);
   } finally { await user.dispose(); }
 });

@@ -89,6 +89,12 @@ export function settlementDraft(input: DraftInput): Draft {
 
   const totalArea = input.units.reduce((sum, unit) => sum.plus(unit.livingArea), zero);
   const personDenominator = input.leases.reduce((sum, lease) => sum + personDays(lease, contract(lease, year), year[1]).days, 0);
+  if (sorted.some((group) => group.key === "PERSONS")) {
+    for (const lease of input.leases) {
+      const days = contract(lease, year);
+      if (length(days) && !personDays(lease, days, year[1]).complete) blockers.add(`Personenzahl für ${unitLabel(lease.unitId)} fehlt.`);
+    }
+  }
   const leases = [...input.leases].sort((a, b) => unitLabel(a.unitId).localeCompare(unitLabel(b.unitId), "de") || +a.startsOn - +b.startsOn);
   const statements: DraftStatement[] = [];
 
@@ -128,8 +134,14 @@ export function settlementDraft(input: DraftInput): Draft {
     if (heating.length) {
       const amount = input.heating[lease.id];
       if (!amount) blockers.add(`Heizkosten für ${unitLabel(lease.unitId)} fehlen.`);
-      else lines.push({ costType: "HEATING", label: operatingCostTypes.HEATING, key: null, totalAmount: heatingTotal,
-        basis: "laut Abrechnung des Messdienstes", share: `${length(heating)} von ${daysInYear} Tagen`, amount });
+      else {
+        // Der Messdienstbetrag gilt für die ganze Vertragszeit im Jahr. Abgerechnet wird nur der Anteil der Vorauszahlungstage.
+        const contractDays = length(contract(lease, year));
+        const heatDays = length(heating);
+        lines.push({ costType: "HEATING", label: operatingCostTypes.HEATING, key: null, totalAmount: heatingTotal,
+          basis: "laut Abrechnung des Messdienstes", share: `${heatDays} von ${contractDays} Tagen`,
+          amount: amount.times(heatDays).div(contractDays).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN) });
+      }
     }
     const paid = input.advances[lease.id];
     const advances = (opDays > 0 ? paid?.operating ?? zero : zero).plus(heating.length ? paid?.heating ?? zero : zero);
@@ -148,6 +160,30 @@ export function settlementDraft(input: DraftInput): Draft {
   return { year: input.year, daysInYear, costs, statements, landlordShare: allCosts.minus(charged),
     heatingDifference: heatingTotal.isZero() && heatingCharged.isZero() ? null : heatingTotal.minus(heatingCharged),
     blockers: [...blockers], warnings };
+}
+
+type AmountTerm = { effectiveFrom: Date; operatingMode: ChargeMode; heatingMode: ChargeMode; operatingCosts: Decimal; heatingCosts: Decimal };
+
+// Anteil der gebuchten Monatsforderungen, der auf Vorauszahlungstage entfällt. Pauschalen werden nicht angerechnet.
+// Je Monat wird der gebuchte Betrag im Verhältnis der Tagesbeträge mit und ohne Vorauszahlung geteilt; so bleiben Korrekturen erhalten.
+export function advanceShare(lease: { startsOn: Date; endsOn: Date | null; terms: AmountTerm[] }, receivables: { period: Date; operating: Decimal; heating: Decimal }[]) {
+  const terms = [...lease.terms].sort((a, b) => +a.effectiveFrom - +b.effectiveFrom);
+  const part = (row: { period: Date }, amount: Decimal, mode: "operatingMode" | "heatingMode", costs: "operatingCosts" | "heatingCosts") => {
+    const start = Date.UTC(row.period.getUTCFullYear(), row.period.getUTCMonth(), 1);
+    const end = Date.UTC(row.period.getUTCFullYear(), row.period.getUTCMonth() + 1, 1);
+    const occupied: Interval[] = [[Math.max(start, +lease.startsOn), Math.min(end, lease.endsOn ? +lease.endsOn + DAY : end)]];
+    let all = zero, advance = zero;
+    terms.forEach((term, index) => {
+      const days = length(overlap(occupied, [[+term.effectiveFrom, +(terms[index + 1]?.effectiveFrom ?? end)]]));
+      const weight = term[costs].times(days);
+      all = all.plus(weight);
+      if (term[mode] === "ADVANCE") advance = advance.plus(weight);
+    });
+    return all.isZero() ? zero : amount.times(advance).div(all);
+  };
+  const operating = receivables.reduce((sum, row) => sum.plus(part(row, row.operating, "operatingMode", "operatingCosts")), zero);
+  const heating = receivables.reduce((sum, row) => sum.plus(part(row, row.heating, "heatingMode", "heatingCosts")), zero);
+  return { operating: operating.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP), heating: heating.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP) };
 }
 
 export const keyLabel = (key: AllocationKey | null) => key ? allocationKeys[key] : "laut Messdienst";
