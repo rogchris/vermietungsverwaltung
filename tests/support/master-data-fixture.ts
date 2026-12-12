@@ -31,8 +31,16 @@ export async function masterDataFixture(login = false) {
         await tx.document.deleteMany({ where: { id: { in: docs } } });
         await tx.allocation.deleteMany({ where: { paymentId: { in: ids("Payment") } } });
         await tx.payment.deleteMany({ where: { id: { in: ids("Payment") } } });
-        await tx.expense.deleteMany({ where: { id: { in: ids("Expense") } } });
+        const properties = ids("Property");
+        await tx.payment.deleteMany({ where: { propertyId: { in: properties }, allocations: { none: {} } } });
+        await tx.expense.deleteMany({ where: { OR: [{ id: { in: ids("Expense") } }, { propertyId: { in: properties } }] } });
         await tx.rentReceivable.deleteMany({ where: { leaseId: { in: leases } } });
+        await tx.settlementLine.deleteMany({ where: { statement: { leaseId: { in: leases } } } });
+        await tx.settlementStatement.deleteMany({ where: { leaseId: { in: leases } } });
+        await tx.settlement.deleteMany({ where: { propertyId: { in: properties } } });
+        await tx.heatingCharge.deleteMany({ where: { leaseId: { in: leases } } });
+        await tx.leaseOccupancy.deleteMany({ where: { leaseId: { in: leases } } });
+        await tx.costAllocationKey.deleteMany({ where: { propertyId: { in: properties } } });
         await tx.leaseTenant.deleteMany({ where: { leaseId: { in: leases } } });
         await tx.rentCondition.deleteMany({ where: { leaseId: { in: leases } } });
         await tx.lease.deleteMany({ where: { id: { in: leases } } });
@@ -47,7 +55,7 @@ export async function masterDataFixture(login = false) {
         await tx.acquisitionLoan.deleteMany({ where: { id: { in: loanIds } } });
         await tx.acquisitionScenario.deleteMany({ where: { projectId: { in: projects } } });
         await tx.acquisitionProject.deleteMany({ where: { id: { in: projects } } });
-        await tx.property.deleteMany({ where: { id: { in: ids("Property") } } });
+        await tx.property.deleteMany({ where: { id: { in: properties } } });
         await tx.auditEvent.deleteMany({ where: { actorId: id } });
         await tx.user.delete({ where: { id } });
         await tx.verification.deleteMany({ where: { value: id } });

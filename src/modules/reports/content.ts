@@ -9,7 +9,7 @@ import { displayDate, displayDecimal, displayPeriod, propertyTypes, unitStatuses
 export const reportTypes = {
   BANK_PACKAGE: "Bankmappe",
   PROPERTY: "Immobilien-Stammdatenblatt", RENT: "Mietübersicht", TENANTS: "Mieterliste", PAYMENTS: "Zahlungsübersicht",
-  ARREARS: "Mietrückstandsliste", CASHFLOW: "Einnahmen-Ausgaben-Bericht", ANNUAL: "Jahresübersicht je Immobilie",
+  ARREARS: "Mietrückstandsliste", CASHFLOW: "Einnahmen-Ausgaben-Bericht", ANNUAL: "Jahresübersicht je Immobilie", SETTLEMENT: "Nebenkostenabrechnung",
 } as const;
 
 type Table = { title?: string; columns: string[]; rows: (string | number)[][] };

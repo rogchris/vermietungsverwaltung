@@ -35,8 +35,8 @@ export function monthlyRent(lease: { startsOn: Date; endsOn: Date | null; dueDay
     dueOn: new Date(Math.max(first, +start + (Math.min(lease.dueDay, monthDays) - 1) * day)) };
 }
 
-export function dueAmount(row: { baseRent: Prisma.Decimal; operating: Prisma.Decimal; heating: Prisma.Decimal }) {
-  return row.baseRent.plus(row.operating).plus(row.heating);
+export function dueAmount(row: { baseRent: Prisma.Decimal; operating: Prisma.Decimal; heating: Prisma.Decimal; settlementAmount?: Prisma.Decimal }) {
+  return row.baseRent.plus(row.operating).plus(row.heating).plus(row.settlementAmount ?? zero);
 }
 
 export function sumAmounts(rows: { amount: Prisma.Decimal }[]) {

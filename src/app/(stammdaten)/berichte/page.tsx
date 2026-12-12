@@ -26,7 +26,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
     <Section title="PDF erstellen">
       {params.auftrag === "1" && <NoticeBox>Bericht beauftragt.</NoticeBox>}
       <MasterForm action={queueReportAction} hidden={{ id: crypto.randomUUID(), period: selection.selected, propertyId: selection.propertyId ?? "", scope: selection.scope }}
-        fields={[{ name: "type", label: "Berichtstyp", type: "select", options: choices(reportTypes).filter((item) => item.value !== "BANK_PACKAGE"), required: true }]} submit="PDF erstellen" />
+        fields={[{ name: "type", label: "Berichtstyp", type: "select", options: choices(reportTypes).filter((item) => item.value !== "BANK_PACKAGE" && item.value !== "SETTLEMENT"), required: true }]} submit="PDF erstellen" />
     </Section>
     <Section title="Meine Berichtsaufträge">
       {!jobs.length && <p className="text-sm text-muted-foreground">Es wurden noch keine Berichte beauftragt.</p>}

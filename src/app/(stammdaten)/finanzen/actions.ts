@@ -8,8 +8,8 @@ import { allowsAccess } from "@/modules/authentication/policy";
 import { MasterDataError } from "@/modules/stammdaten/mutations";
 import type { FormState } from "@/modules/stammdaten/form-state";
 import { idSchema } from "@/modules/stammdaten/validation";
-import { allocationInput, correctionInput, expenseInput, generationInput, paymentInput, requestId, voidInput } from "@/modules/finance/validation";
-import { assignPayment, correctReceivable, generateReceivables, recordExpense, recordPayment, reverseEntry, runFinanceWrite } from "@/modules/finance/service";
+import { allocationInput, correctionInput, costTypeInput, expenseInput, generationInput, paymentInput, requestId, voidInput } from "@/modules/finance/validation";
+import { assignOperatingCostType, assignPayment, correctReceivable, generateReceivables, recordExpense, recordPayment, reverseEntry, runFinanceWrite } from "@/modules/finance/service";
 
 async function submit<T>(schema: z.ZodType<T>, form: FormData, operation: (actor: string, data: T) => Promise<unknown>, target: string) {
   const session = await currentSession();
@@ -41,6 +41,10 @@ export async function paymentAction(_: FormState, form: FormData) {
 
 export async function expenseAction(_: FormState, form: FormData) {
   return submit(expenseInput, form, recordExpense, returnTo(form));
+}
+
+export async function costTypeAction(_: FormState, form: FormData) {
+  return submit(costTypeInput, form, assignOperatingCostType, returnTo(form));
 }
 
 export async function allocationAction(paymentId: string, _: FormState, form: FormData) {

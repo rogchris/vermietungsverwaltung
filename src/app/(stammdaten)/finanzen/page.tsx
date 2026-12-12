@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { requireAccess } from "@/modules/authentication/access";
 import { berlinToday } from "@/modules/stammdaten/calendar";
-import { categories, financeSelection, financeView, financeViewQuery, receivableTone, type FinanceView } from "@/modules/finance/presentation";
+import { categories, operatingCostTypes, financeSelection, financeView, financeViewQuery, receivableTone, type FinanceView } from "@/modules/finance/presentation";
 import { balance, dueAmount, sumAmounts } from "@/modules/finance/calculation";
 import { financeOptions, financeReport } from "@/modules/finance/report";
 import { displayDate, choices } from "@/modules/stammdaten/presentation";
@@ -12,12 +12,16 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { FinanceTotals, PeriodFilter, euro } from "@/components/finance/overview";
 import { FinanceTable, FinanceTabs, amountCell, cell } from "@/components/finance/tabs";
 import type { Search } from "../routing";
-import { allocationAction, correctionAction, expenseAction, generateAction, paymentAction, reverseAction } from "./actions";
+import { allocationAction, correctionAction, costTypeAction, expenseAction, generateAction, paymentAction, reverseAction } from "./actions";
 
 const amount = (name = "amount", label = "Betrag (EUR)", value?: string): Field => ({ name, label, value, required: true, type: "decimal" });
 const reason: Field = { name: "reason", label: "Begründung", maxLength: 500, required: true };
 const moneyDate = (name: string, label: string): Field => ({ name, label, value: berlinToday().toISOString().slice(0, 10), type: "date", required: true });
 const periodLabel = (value: Date) => value.toISOString().slice(0, 7);
+const costTypeFields: Field[] = [
+  { name: "operatingCostType", label: "Kostenart (nur Betriebskosten)", type: "select", options: [{ value: "", label: "Keine Angabe" }, ...choices(operatingCostTypes)] },
+  { name: "operatingCostNote", label: "Bezeichnung bei Sonstige", maxLength: 160 },
+];
 const empty = (message: string) => <p className="text-sm text-muted-foreground">{message}</p>;
 
 export default async function FinancePage({ searchParams }: { searchParams: Search }) {
@@ -54,6 +58,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
           <div className="mt-4"><MasterForm action={expenseAction} hidden={recordHidden("ausgaben")} fields={[
             moneyDate("paidOn", "Ausgabedatum"), amount(),
             { name: "category", label: "Kostenkategorie", required: true, type: "select", options: choices(categories) },
+            ...costTypeFields,
             { name: "unitId", label: "Einheit", type: "select", options: [{ value: "", label: "Gesamtes Objekt" }, ...property.units.map((item) => ({ value: item.id, label: item.label }))] },
             { name: "description", label: "Beschreibung", required: true, maxLength: 500 }, { name: "vendor", label: "Dienstleister", maxLength: 160 },
           ]} submit="Ausgabe speichern" /></div>
@@ -147,10 +152,17 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
               </td>
               <td className={amountCell + (row.voidedOn ? " text-muted-foreground line-through" : "")}>{euro(row.amount)}</td>
               <td className={cell + " whitespace-nowrap tabular-nums"}>{displayDate(row.paidOn)}</td>
-              <td className={cell}>{categories[row.category]}</td>
+              <td className={cell}>{categories[row.category]}
+                {row.category === "OPERATING" && <span className="block text-xs text-muted-foreground">
+                  {row.operatingCostType ? (row.operatingCostType === "OTHER" && row.operatingCostNote) || operatingCostTypes[row.operatingCostType] : "Kostenart fehlt"}
+                </span>}
+              </td>
               <td className={cell}>{row.property.name}{row.unit && " · " + row.unit.label}</td>
             </tr>
             {canEdit && !row.voidedOn && <tr className="border-b border-border last:border-b-0"><td colSpan={5} className="px-3 pb-3">
+              {row.category === "OPERATING" && !row.operatingCostType && <details className="mb-2"><summary className="cursor-pointer text-sm text-primary">Kostenart nachtragen<span className="sr-only"> · {row.description}</span></summary>
+                <MasterForm action={costTypeAction} fields={costTypeFields.map((field) => ({ ...field, required: field.name === "operatingCostType" }))} hidden={{ id: row.id, returnTo }} submit="Kostenart speichern" />
+              </details>}
               <details><summary className="cursor-pointer text-sm text-primary">Ausgabe stornieren<span className="sr-only"> · {row.description}</span></summary>
                 <MasterForm action={reverseAction.bind(null, "expense")} fields={[reason]} hidden={{ id: row.id, returnTo }} submit="Ausgabe stornieren" confirmation="Ausgabe stornieren?" />
               </details>

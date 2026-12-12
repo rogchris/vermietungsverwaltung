@@ -40,7 +40,7 @@ Diese Vorgaben gelten in jeder Aufgabe:
 
 ---
 
-### Aufgabe 1: Schema und Kostenart bei Ausgaben
+### Task 1: Schema und Kostenart bei Ausgaben
 
 Diese Aufgabe ist PR 1.
 
@@ -145,7 +145,7 @@ Der Test `"trägt die Kostenart einmalig nach"` prüft:
 
 ---
 
-### Aufgabe 2: Verteilerschlüssel je Objekt und Personenzahl je Mietvertrag
+### Task 2: Verteilerschlüssel je Objekt und Personenzahl je Mietvertrag
 
 Diese Aufgabe ist PR 2.
 
@@ -207,7 +207,7 @@ Die Meldung lautet „Die Personenzahl kann nicht vor Vertragsbeginn gelten.“
 
 ---
 
-### Aufgabe 3: Berechnung des Entwurfs (rein, ohne Datenbank)
+### Task 3: Berechnung des Entwurfs (rein, ohne Datenbank)
 
 Diese Aufgabe gehört zu PR 3.
 
@@ -324,7 +324,7 @@ Die Helfer `input`, `lease` und `cost` stehen in der Testdatei und bauen ein `Dr
 
 ---
 
-### Aufgabe 4: Entwurfsseite „Abrechnung“ und Heizkosten erfassen
+### Task 4: Entwurfsseite „Abrechnung“ und Heizkosten erfassen
 
 Diese Aufgabe gehört zu PR 3.
 
@@ -393,7 +393,7 @@ Abrechnung 2025 bis 31.12.2026 · Berechnungshilfe – bitte vor Versand prüfen
 
 ---
 
-### Aufgabe 5: Festschreiben, Nachzahlung und Guthaben buchen
+### Task 5: Festschreiben, Nachzahlung und Guthaben buchen
 
 Diese Aufgabe ist PR 4, zusammen mit Aufgabe 6.
 
@@ -461,7 +461,7 @@ it("lehnt Heizkostenänderung nach Festschreiben ab", async () => { /* setHeatin
 
 ---
 
-### Aufgabe 6: PDF je Mietverhältnis
+### Task 6: PDF je Mietverhältnis
 
 Diese Aufgabe gehört zu PR 4.
 
@@ -504,7 +504,7 @@ Der Test `"rendert die Abrechnung aus dem Snapshot"`:
 
 ---
 
-### Aufgabe 7: Storno, Guthaben auszahlen, E2E und Dokumentation
+### Task 7: Storno, Guthaben auszahlen, E2E und Dokumentation
 
 Diese Aufgabe ist PR 5.
 

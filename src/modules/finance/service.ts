@@ -3,7 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { audit, MasterDataError, writeMasterData } from "@/modules/stammdaten/mutations";
 import { berlinToday } from "@/modules/stammdaten/calendar";
 import { balance, monthlyRent, periodBounds, sumAmounts } from "./calculation";
-import type { allocationInput, correctionInput, expenseInput, paymentInput } from "./validation";
+import type { allocationInput, correctionInput, costTypeInput, expenseInput, paymentInput } from "./validation";
 
 const error = (message: string) => new MasterDataError(message);
 
@@ -83,6 +83,18 @@ export function recordExpense(actor: string, data: z.output<typeof expenseInput>
     }
     await tx.expense.create({ data });
     await audit(tx, actor, "expense.created", "Expense", data.id);
+  });
+}
+
+// Kostenarten werden nur für aktive Betriebskosten ohne Kostenart nachgetragen. Betrag und Datum bleiben unverändert.
+export function assignOperatingCostType(actor: string, data: Pick<z.output<typeof costTypeInput>, "id" | "operatingCostType" | "operatingCostNote">) {
+  return writeMasterData(async (tx) => {
+    const changed = await tx.expense.updateMany({
+      where: { id: data.id, category: "OPERATING", operatingCostType: null, voidedOn: null },
+      data: { operatingCostType: data.operatingCostType, operatingCostNote: data.operatingCostType === "OTHER" ? data.operatingCostNote : null },
+    });
+    if (!changed.count) throw error("Die Kostenart kann nur einmal für aktive Betriebskosten nachgetragen werden.");
+    await audit(tx, actor, "expense.cost_type_assigned", "Expense", data.id);
   });
 }
 

@@ -19,7 +19,7 @@ export async function financeReport(period: Date, months: number, propertyId: st
       select: { leaseId: true, tenant: { select: { firstName: true, lastName: true } } },
       orderBy: [{ tenant: { lastName: "asc" } }, { tenant: { firstName: "asc" } }, { tenantId: "asc" }],
     }) : [];
-    const payments = await tx.payment.findMany({ where: { propertyId: property, OR: [{ receivedOn: { gte: start, lt: end } }, { voidedOn: { gte: start, lt: end } }] },
+    const payments = await tx.payment.findMany({ where: { propertyId: property, OR: [{ receivedOn: { gte: start, lt: end } }, { voidedOn: { gte: start, lt: end } }, { paidOutOn: { gte: start, lt: end } }] },
       include: { property: { select: { name: true } }, allocations: { include: { receivable: { select: { period: true } } } } }, orderBy: [{ receivedOn: "desc" }, { id: "asc" }] });
     const expenses = await tx.expense.findMany({ where: { propertyId: property, OR: [{ paidOn: { gte: start, lt: end } }, { voidedOn: { gte: start, lt: end } }] },
       include: { property: { select: { name: true } }, unit: { select: { label: true } } }, orderBy: [{ paidOn: "desc" }, { id: "asc" }] });
@@ -39,8 +39,11 @@ export async function financeReport(period: Date, months: number, propertyId: st
   const cashTotals = (from: Date, to: Date) => {
     const within = (value: Date) => value >= from && value < to;
     // Soll is the latest active revision, even when a past month was generated afterwards.
-    const scheduled = receivables.filter((row) => within(row.period) && !row.voidedOn).reduce((sum, row) => sum.plus(dueAmount(row)), zero);
-    const received = payments.reduce((sum, row) => sum.plus(within(row.receivedOn) ? row.amount : zero).minus(row.voidedOn && within(row.voidedOn) ? row.amount : zero), zero);
+    const scheduled = receivables.filter((row) => row.kind === "RENT" && within(row.period) && !row.voidedOn).reduce((sum, row) => sum.plus(dueAmount(row)), zero);
+    // Gutschriften aus Nebenkostenabrechnungen sind kein Zahlungseingang. Erst ihre Auszahlung ist ein Geldabfluss.
+    const received = payments.reduce((sum, row) => row.origin === "BANK"
+      ? sum.plus(within(row.receivedOn) ? row.amount : zero).minus(row.voidedOn && within(row.voidedOn) ? row.amount : zero)
+      : sum.minus(row.paidOutOn && row.paidOutAmount && within(row.paidOutOn) ? row.paidOutAmount : zero), zero);
     const spent = expenses.reduce((sum, row) => sum.plus(within(row.paidOn) ? row.amount : zero).minus(row.voidedOn && within(row.voidedOn) ? row.amount : zero), zero);
     return { scheduled, received, spent, cashflow: received.minus(spent) };
   };

@@ -146,29 +146,31 @@ enum ChargeMode {
 }
 
 model Property {
-  id            String       @id @default(uuid())
-  name          String
-  street        String
-  houseNumber   String
-  postalCode    String
-  city          String
-  state         String
-  type          PropertyType
-  builtYear     Int?
-  landArea      Decimal?     @db.Decimal(12, 2)
-  livingArea    Decimal      @db.Decimal(12, 2)
-  purchaseDate  DateTime?    @db.Date
-  purchasePrice Decimal?     @db.Decimal(14, 2)
-  description   String       @default("")
-  archivedAt    DateTime?
-  version       Int          @default(0)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-  units         RentalUnit[]
-  documents     Document[]
-  reportJobs    ReportJob[]
-  payments      Payment[]
-  expenses      Expense[]
+  id             String              @id @default(uuid())
+  name           String
+  street         String
+  houseNumber    String
+  postalCode     String
+  city           String
+  state          String
+  type           PropertyType
+  builtYear      Int?
+  landArea       Decimal?            @db.Decimal(12, 2)
+  livingArea     Decimal             @db.Decimal(12, 2)
+  purchaseDate   DateTime?           @db.Date
+  purchasePrice  Decimal?            @db.Decimal(14, 2)
+  description    String              @default("")
+  archivedAt     DateTime?
+  version        Int                 @default(0)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  units          RentalUnit[]
+  documents      Document[]
+  reportJobs     ReportJob[]
+  payments       Payment[]
+  expenses       Expense[]
+  allocationKeys CostAllocationKey[]
+  settlements    Settlement[]
 
   acquisitionSource AcquisitionProject?
 
@@ -219,22 +221,25 @@ model Tenant {
 }
 
 model Lease {
-  id           String           @id @default(uuid())
-  unitId       String
-  unit         RentalUnit       @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  startsOn     DateTime         @db.Date
-  endsOn       DateTime?        @db.Date
-  rentModel    RentModel
-  dueDay       Int
-  deposit      Decimal          @db.Decimal(14, 2)
-  depositTerms String           @default("")
-  version      Int              @default(0)
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
-  tenants      LeaseTenant[]
-  terms        RentCondition[]
-  documents    Document[]
-  receivables  RentReceivable[]
+  id             String                @id @default(uuid())
+  unitId         String
+  unit           RentalUnit            @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  startsOn       DateTime              @db.Date
+  endsOn         DateTime?             @db.Date
+  rentModel      RentModel
+  dueDay         Int
+  deposit        Decimal               @db.Decimal(14, 2)
+  depositTerms   String                @default("")
+  version        Int                   @default(0)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  tenants        LeaseTenant[]
+  terms          RentCondition[]
+  documents      Document[]
+  receivables    RentReceivable[]
+  occupancy      LeaseOccupancy[]
+  heatingCharges HeatingCharge[]
+  statements     SettlementStatement[]
 
   @@index([unitId, startsOn])
 }
@@ -266,6 +271,7 @@ model RentCondition {
 
 enum ReceivableKind {
   RENT
+  SETTLEMENT
 }
 
 enum ExpenseCategory {
@@ -279,37 +285,45 @@ enum ExpenseCategory {
 }
 
 model RentReceivable {
-  id          String         @id @default(uuid())
-  leaseId     String
-  lease       Lease          @relation(fields: [leaseId], references: [id], onDelete: Restrict)
-  period      DateTime       @db.Date
-  kind        ReceivableKind @default(RENT)
-  revision    Int            @default(0)
-  dueOn       DateTime       @db.Date
-  baseRent    Decimal        @db.Decimal(16, 2)
-  operating   Decimal        @db.Decimal(16, 2)
-  heating     Decimal        @db.Decimal(16, 2)
-  bookedOn    DateTime       @db.Date
-  createdAt   DateTime       @default(now())
-  voidedOn    DateTime?      @db.Date
-  voidReason  String?
-  allocations Allocation[]
+  id                    String               @id @default(uuid())
+  leaseId               String
+  lease                 Lease                @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  period                DateTime             @db.Date
+  kind                  ReceivableKind       @default(RENT)
+  revision              Int                  @default(0)
+  dueOn                 DateTime             @db.Date
+  baseRent              Decimal              @db.Decimal(16, 2)
+  operating             Decimal              @db.Decimal(16, 2)
+  heating               Decimal              @db.Decimal(16, 2)
+  bookedOn              DateTime             @db.Date
+  createdAt             DateTime             @default(now())
+  voidedOn              DateTime?            @db.Date
+  voidReason            String?
+  settlementAmount      Decimal              @default(0) @db.Decimal(16, 2)
+  settlementStatementId String?
+  settlementStatement   SettlementStatement? @relation(fields: [settlementStatementId], references: [id], onDelete: Restrict)
+  allocations           Allocation[]
 
   @@unique([leaseId, period, kind, revision])
   @@index([period])
 }
 
 model Payment {
-  id          String       @id
-  propertyId  String
-  property    Property     @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  receivedOn  DateTime     @db.Date
-  amount      Decimal      @db.Decimal(16, 2)
-  note        String       @default("")
-  createdAt   DateTime     @default(now())
-  voidedOn    DateTime?    @db.Date
-  voidReason  String?
-  allocations Allocation[]
+  id                    String               @id
+  propertyId            String
+  property              Property             @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  receivedOn            DateTime             @db.Date
+  amount                Decimal              @db.Decimal(16, 2)
+  note                  String               @default("")
+  createdAt             DateTime             @default(now())
+  voidedOn              DateTime?            @db.Date
+  voidReason            String?
+  origin                PaymentOrigin        @default(BANK)
+  settlementStatementId String?
+  settlementStatement   SettlementStatement? @relation(fields: [settlementStatementId], references: [id], onDelete: Restrict)
+  paidOutOn             DateTime?            @db.Date
+  paidOutAmount         Decimal?             @db.Decimal(16, 2)
+  allocations           Allocation[]
 
   @@index([propertyId, receivedOn])
   @@index([receivedOn])
@@ -332,19 +346,21 @@ model Allocation {
 }
 
 model Expense {
-  id          String          @id
-  propertyId  String
-  property    Property        @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  unitId      String?
-  unit        RentalUnit?     @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  paidOn      DateTime        @db.Date
-  amount      Decimal         @db.Decimal(16, 2)
-  category    ExpenseCategory
-  description String
-  vendor      String?
-  createdAt   DateTime        @default(now())
-  voidedOn    DateTime?       @db.Date
-  voidReason  String?
+  id                String             @id
+  propertyId        String
+  property          Property           @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  unitId            String?
+  unit              RentalUnit?        @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  paidOn            DateTime           @db.Date
+  amount            Decimal            @db.Decimal(16, 2)
+  category          ExpenseCategory
+  description       String
+  vendor            String?
+  createdAt         DateTime           @default(now())
+  voidedOn          DateTime?          @db.Date
+  voidReason        String?
+  operatingCostType OperatingCostType?
+  operatingCostNote String?
 
   documents Document[]
 
@@ -398,6 +414,7 @@ enum ReportType {
   ARREARS
   CASHFLOW
   ANNUAL
+  SETTLEMENT
 }
 
 enum ReportStatus {
@@ -408,21 +425,23 @@ enum ReportStatus {
 }
 
 model ReportJob {
-  id          String       @id
-  userId      String
-  user        User         @relation(fields: [userId], references: [id], onDelete: Restrict)
-  propertyId  String?
-  property    Property?    @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  type        ReportType
-  period      DateTime     @db.Date
-  months      Int
-  status      ReportStatus @default(QUEUED)
-  attempts    Int          @default(0)
-  availableAt DateTime     @default(now())
-  leaseUntil  DateTime?
-  finishedAt  DateTime?
-  failure     String?
-  createdAt   DateTime     @default(now())
+  id                    String               @id
+  userId                String
+  user                  User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  propertyId            String?
+  property              Property?            @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  type                  ReportType
+  period                DateTime             @db.Date
+  months                Int
+  status                ReportStatus         @default(QUEUED)
+  attempts              Int                  @default(0)
+  availableAt           DateTime             @default(now())
+  leaseUntil            DateTime?
+  finishedAt            DateTime?
+  failure               String?
+  settlementStatementId String?
+  settlementStatement   SettlementStatement? @relation(fields: [settlementStatementId], references: [id], onDelete: Restrict)
+  createdAt             DateTime             @default(now())
 
   bankSnapshot BankSnapshot?
 
@@ -541,4 +560,120 @@ model BankSnapshot {
   payload       Json
 
   @@unique([projectId, version])
+}
+
+enum OperatingCostType {
+  PROPERTY_TAX
+  WATER
+  SEWAGE
+  HEATING
+  ELEVATOR
+  STREET_CLEANING
+  WASTE
+  BUILDING_CLEANING
+  GARDEN
+  LIGHTING
+  CHIMNEY
+  INSURANCE
+  CARETAKER
+  ANTENNA_CABLE
+  LAUNDRY
+  OTHER
+}
+
+enum AllocationKey {
+  AREA
+  UNITS
+  PERSONS
+  DIRECT
+}
+
+enum PaymentOrigin {
+  BANK
+  SETTLEMENT_CREDIT
+}
+
+model CostAllocationKey {
+  id         String            @id @default(uuid())
+  propertyId String
+  property   Property          @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  costType   OperatingCostType
+  key        AllocationKey
+  updatedAt  DateTime          @updatedAt
+
+  @@unique([propertyId, costType])
+}
+
+model LeaseOccupancy {
+  id            String   @id @default(uuid())
+  leaseId       String
+  lease         Lease    @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  effectiveFrom DateTime @db.Date
+  persons       Int
+  createdAt     DateTime @default(now())
+
+  @@unique([leaseId, effectiveFrom])
+}
+
+model HeatingCharge {
+  id         String   @id @default(uuid())
+  leaseId    String
+  lease      Lease    @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  year       Int
+  amount     Decimal  @db.Decimal(16, 2)
+  documentId String?
+  updatedAt  DateTime @updatedAt
+
+  @@unique([leaseId, year])
+}
+
+model Settlement {
+  id         String                @id @default(uuid())
+  propertyId String
+  property   Property              @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  year       Int
+  version    Int
+  settledOn  DateTime              @db.Date
+  createdAt  DateTime              @default(now())
+  voidedOn   DateTime?             @db.Date
+  voidReason String?
+  statements SettlementStatement[]
+
+  @@unique([propertyId, year, version])
+  @@index([propertyId, year])
+}
+
+model SettlementStatement {
+  id           String           @id @default(uuid())
+  settlementId String
+  settlement   Settlement       @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+  leaseId      String
+  lease        Lease            @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  days         Int
+  totalCosts   Decimal          @db.Decimal(16, 2)
+  advances     Decimal          @db.Decimal(16, 2)
+  result       Decimal          @db.Decimal(16, 2)
+  lines        SettlementLine[]
+  receivables  RentReceivable[]
+  payments     Payment[]
+  reportJobs   ReportJob[]
+
+  @@index([settlementId])
+  @@index([leaseId])
+}
+
+model SettlementLine {
+  id          String              @id @default(uuid())
+  statementId String
+  statement   SettlementStatement @relation(fields: [statementId], references: [id], onDelete: Restrict)
+  position    Int
+  costType    OperatingCostType
+  label       String
+  key         AllocationKey?
+  totalAmount Decimal             @db.Decimal(16, 2)
+  basis       String
+  share       String
+  amount      Decimal             @db.Decimal(16, 2)
+
+  @@unique([statementId, position])
 }
