@@ -49,6 +49,10 @@ async function allocate(tx: Prisma.TransactionClient, actor: string, paymentId: 
     include: { lease: { select: { unit: { select: { propertyId: true } } } }, allocations: { where: { voidedOn: null }, select: { amount: true } } },
   });
   if (!due || due.voidedOn || due.lease.unit.propertyId !== payment.propertyId) throw error("Die Forderung gehört nicht zum Objekt der Zahlung oder wurde storniert.");
+  if (payment.origin === "SETTLEMENT_CREDIT") {
+    const statement = payment.settlementStatementId ? await tx.settlementStatement.findUnique({ where: { id: payment.settlementStatementId }, select: { leaseId: true } }) : null;
+    if (statement?.leaseId !== due.leaseId) throw error("Ein Guthaben kann nur mit Forderungen desselben Mietverhältnisses verrechnet werden.");
+  }
   if (!data.amount.gt(0) || payment.amount.minus(sumAmounts(payment.allocations)).lt(data.amount)) throw error("Der verfügbare Zahlungsbetrag reicht nicht aus.");
   if (balance(due, sumAmounts(due.allocations)).lt(data.amount)) throw error("Die Zuordnung übersteigt die offene Forderung.");
   await tx.allocation.create({ data: { id, paymentId, receivableId: due.id, amount: data.amount, allocatedOn: berlinToday() } });

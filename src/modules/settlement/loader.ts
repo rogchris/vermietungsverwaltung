@@ -63,3 +63,9 @@ export async function openAdvances(propertyId: string, year: number) {
 export function settlementProperties() {
   return getDb().property.findMany({ where: { archivedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } });
 }
+
+export function settlementHistory(propertyId: string, year: number) {
+  return getDb().settlement.findMany({ where: { propertyId, year }, orderBy: { version: "desc" }, include: {
+    statements: { orderBy: { id: "asc" }, include: { lease: { select: { unit: { select: { label: true } } } } } },
+  } });
+}

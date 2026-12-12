@@ -17,7 +17,7 @@ import { allocationAction, correctionAction, costTypeAction, expenseAction, gene
 const amount = (name = "amount", label = "Betrag (EUR)", value?: string): Field => ({ name, label, value, required: true, type: "decimal" });
 const reason: Field = { name: "reason", label: "Begründung", maxLength: 500, required: true };
 const moneyDate = (name: string, label: string): Field => ({ name, label, value: berlinToday().toISOString().slice(0, 10), type: "date", required: true });
-const periodLabel = (value: Date) => value.toISOString().slice(0, 7);
+const periodLabel = (value: Date, kind?: string) => (kind === "SETTLEMENT" ? "Nachzahlung NK · " : "") + value.toISOString().slice(0, 7);
 const costTypeFields: Field[] = [
   { name: "operatingCostType", label: "Kostenart (nur Betriebskosten)", type: "select", options: [{ value: "", label: "Keine Angabe" }, ...choices(operatingCostTypes)] },
   { name: "operatingCostNote", label: "Bezeichnung bei Sonstige", maxLength: 160 },
@@ -75,7 +75,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
             {report.dues.map((row) => <Fragment key={row.id}>
               <tr>
                 <td className={cell}><Link href={`/mietvertraege/${row.leaseId}`} className="break-words text-primary underline">{row.lease.unit.property.name} · {row.lease.unit.label}</Link></td>
-                <td className={cell + " whitespace-nowrap tabular-nums"}>{periodLabel(row.period)}</td>
+                <td className={cell + " whitespace-nowrap tabular-nums"}>{periodLabel(row.period, row.kind)}</td>
                 <td className={cell}><StatusBadge tone={receivableTone(row.status)}>{row.status}</StatusBadge></td>
                 <td className={amountCell + " font-medium"}>{euro(row.open)}</td>
                 <td className={amountCell}>{euro(dueAmount(row))}</td>
@@ -84,7 +84,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
               <tr className="border-b border-border last:border-b-0"><td colSpan={6} className="px-3 pb-3">
                 <details><summary className="cursor-pointer text-sm text-primary">
                   {canEdit && !row.voidedOn ? "Zusammensetzung, Korrektur und Storno" : "Zusammensetzung"}
-                  <span className="sr-only"> · {row.lease.unit.label} · {periodLabel(row.period)}</span>
+                  <span className="sr-only"> · {row.lease.unit.label} · {periodLabel(row.period, row.kind)}</span>
                 </summary>
                   <div className="mt-3 grid gap-4">
                     <Details entries={[["Kaltmiete", euro(row.baseRent)], ["Betriebskosten", euro(row.operating)], ["Heizkosten", euro(row.heating)], ["Korrekturgrund", row.voidReason]]} />
@@ -107,7 +107,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
             {report.arrears.map((row) => <tr key={row.id} className="border-b border-border last:border-b-0">
               <td className={cell}><Link href={`/mietvertraege/${row.leaseId}`} className="break-words text-primary underline">{row.lease.unit.property.name} · {row.lease.unit.label}</Link></td>
               <td className={amountCell + " font-semibold text-danger"}>{euro(row.open)}</td>
-              <td className={cell + " whitespace-nowrap tabular-nums"}>{periodLabel(row.period)}</td>
+              <td className={cell + " whitespace-nowrap tabular-nums"}>{periodLabel(row.period, row.kind)}</td>
               <td className={cell + " whitespace-nowrap tabular-nums"}>{displayDate(row.dueOn)}</td>
             </tr>)}
           </FinanceTable>}
@@ -122,7 +122,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
           <h3 className="break-words font-semibold">{row.property.name} · {displayDate(row.receivedOn)} · {euro(row.amount)}</h3>
           <Details entries={[["Verwendungszweck", row.note || null], ["Aktuell nicht zugeordnet", row.voidedOn ? "Storniert" : euro(available)], ["Storno", row.voidedOn ? displayDate(row.voidedOn) + " · " + row.voidReason : null]]} />
           {row.allocations.map((item) => <div key={item.id} className="border-t border-border pt-2 text-sm">
-            {periodLabel(item.receivable.period)} · {euro(item.amount)}{item.voidedOn && " · storniert"}
+            {periodLabel(item.receivable.period, item.receivable.kind)} · {euro(item.amount)}{item.voidedOn && " · storniert"}
             {canEdit && !item.voidedOn && <details className="mt-2"><summary className="cursor-pointer text-primary">Zuordnung lösen</summary>
               <MasterForm action={reverseAction.bind(null, "allocation")} fields={[reason]} hidden={{ id: item.id, returnTo }} submit="Zuordnung stornieren" confirmation="Zuordnung lösen?" />
             </details>}
@@ -131,7 +131,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
             <div className="mt-3 grid gap-4">
               {property?.id !== row.propertyId ? <ActionLink href={"/finanzen?monat=" + selection.selected + "&objekt=" + row.propertyId + (selection.scope === "jahr" ? "&zeitraum=jahr" : "") + "&ansicht=zahlungen"}>Objekt zum Zuordnen auswählen</ActionLink> :
                 available.gt(0) && options.openDues.length > 0 && <MasterForm action={allocationAction.bind(null, row.id)} hidden={{ id: crypto.randomUUID(), returnTo }} submit="Betrag zuordnen" fields={[
-                  { name: "receivableId", label: "Forderung", required: true, type: "select", options: options.openDues.map((due) => ({ value: due.id, label: due.lease.unit.label + " · " + periodLabel(due.period) + " · " + euro(balance(due, sumAmounts(due.allocations))) })) }, amount(),
+                  { name: "receivableId", label: "Forderung", required: true, type: "select", options: options.openDues.map((due) => ({ value: due.id, label: due.lease.unit.label + " · " + periodLabel(due.period, due.kind) + " · " + euro(balance(due, sumAmounts(due.allocations))) })) }, amount(),
                 ]} />}
               <MasterForm action={reverseAction.bind(null, "payment")} fields={[reason]} hidden={{ id: row.id, returnTo }} submit="Zahlung stornieren" confirmation="Zahlung samt Zuordnungen stornieren?" />
             </div>

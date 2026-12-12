@@ -1,5 +1,9 @@
 import type { z } from "zod";
+import { Prisma } from "@/generated/prisma/client";
 import { audit, MasterDataError, writeMasterData } from "@/modules/stammdaten/mutations";
+import { berlinToday } from "@/modules/stammdaten/calendar";
+import { settlementDraft } from "./calculation";
+import { loadDraftInput } from "./loader";
 import type { heatingInput, occupancyInput, settingKeyInput } from "./validation";
 
 const error = (message: string) => new MasterDataError(message);
@@ -43,4 +47,52 @@ export async function setHeatingCharge(actor: string, data: z.output<typeof heat
     await tx.heatingCharge.upsert({ where: { leaseId_year: { leaseId: data.leaseId, year: data.year } }, create: { leaseId: data.leaseId, year: data.year, ...values }, update: values });
     await audit(tx, actor, "heating_charge.set", "Lease", data.leaseId);
   });
+}
+
+const DAY = 86_400_000;
+const duplicate = "Für dieses Jahr wurde bereits eine Abrechnung festgeschrieben.";
+
+// Speichert den Entwurf unveränderlich und bucht das Ergebnis: Nachzahlung als Forderung, Guthaben als Gutschrift ohne Zahlungseingang.
+export async function finalizeSettlement(actor: string, propertyId: string, year: number) {
+  const today = berlinToday();
+  if (year >= today.getUTCFullYear()) throw error("Das Abrechnungsjahr ist noch nicht abgeschlossen.");
+  try {
+    return await writeMasterData(async (tx) => {
+      if (await tx.settlement.count({ where: { propertyId, year, voidedOn: null } })) throw error(duplicate);
+      const draft = settlementDraft(await loadDraftInput(propertyId, year, tx));
+      if (draft.blockers.length) throw error("Die Abrechnung hat noch offene Punkte.");
+      if (!draft.statements.length) throw error("Ohne Mietverhältnis mit Vorauszahlungen gibt es nichts abzurechnen.");
+      const last = await tx.settlement.aggregate({ where: { propertyId, year }, _max: { version: true } });
+      const settlement = await tx.settlement.create({ data: { propertyId, year, version: (last._max.version ?? 0) + 1, settledOn: today } });
+      await audit(tx, actor, "settlement.finalized", "Settlement", settlement.id);
+      const period = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+      for (const statement of draft.statements) {
+        const saved = await tx.settlementStatement.create({ data: {
+          settlementId: settlement.id, leaseId: statement.leaseId, days: statement.days,
+          totalCosts: statement.totalCosts, advances: statement.advances, result: statement.result,
+          lines: { create: statement.lines.map((line, position) => ({ position, costType: line.costType, label: line.label, key: line.key,
+            totalAmount: line.totalAmount, basis: line.basis, share: line.share, amount: line.amount })) },
+        } });
+        if (statement.result.gt(0)) {
+          const previous = await tx.rentReceivable.aggregate({ where: { leaseId: statement.leaseId, period, kind: "SETTLEMENT" }, _max: { revision: true } });
+          const receivable = await tx.rentReceivable.create({ data: {
+            leaseId: statement.leaseId, period, kind: "SETTLEMENT", revision: previous._max.revision === null ? 0 : previous._max.revision + 1,
+            dueOn: new Date(+today + 30 * DAY), bookedOn: today, baseRent: 0, operating: 0, heating: 0,
+            settlementAmount: statement.result, settlementStatementId: saved.id,
+          } });
+          await audit(tx, actor, "receivable.settlement_created", "RentReceivable", receivable.id);
+        } else if (statement.result.lt(0)) {
+          const payment = await tx.payment.create({ data: {
+            id: crypto.randomUUID(), propertyId, receivedOn: today, amount: statement.result.negated(), origin: "SETTLEMENT_CREDIT",
+            note: `Guthaben Nebenkostenabrechnung ${year}`, settlementStatementId: saved.id,
+          } });
+          await audit(tx, actor, "payment.settlement_credit_created", "Payment", payment.id);
+        }
+      }
+      return settlement.id;
+    });
+  } catch (cause) {
+    if (cause instanceof Prisma.PrismaClientKnownRequestError && cause.code === "P2002") throw error(duplicate);
+    throw cause;
+  }
 }

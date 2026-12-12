@@ -8,8 +8,8 @@ import { allowsAccess } from "@/modules/authentication/policy";
 import { MasterDataError } from "@/modules/stammdaten/mutations";
 import type { FormState } from "@/modules/stammdaten/form-state";
 import { runFinanceWrite } from "@/modules/finance/service";
-import { heatingInput } from "@/modules/settlement/validation";
-import { setHeatingCharge } from "@/modules/settlement/service";
+import { heatingInput, settlementTarget } from "@/modules/settlement/validation";
+import { finalizeSettlement, setHeatingCharge } from "@/modules/settlement/service";
 
 function returnTo(form: FormData) {
   const candidate = form.get("returnTo");
@@ -33,4 +33,8 @@ export async function submit<T>(schema: z.ZodType<T>, form: FormData, operation:
 
 export async function heatingAction(_: FormState, form: FormData): Promise<FormState> {
   return submit(heatingInput, form, setHeatingCharge);
+}
+
+export async function finalizeAction(_: FormState, form: FormData): Promise<FormState> {
+  return submit(settlementTarget, form, (actor, data) => finalizeSettlement(actor, data.propertyId, data.year), "festgeschrieben");
 }

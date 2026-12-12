@@ -20,7 +20,7 @@ export async function financeReport(period: Date, months: number, propertyId: st
       orderBy: [{ tenant: { lastName: "asc" } }, { tenant: { firstName: "asc" } }, { tenantId: "asc" }],
     }) : [];
     const payments = await tx.payment.findMany({ where: { propertyId: property, OR: [{ receivedOn: { gte: start, lt: end } }, { voidedOn: { gte: start, lt: end } }, { paidOutOn: { gte: start, lt: end } }] },
-      include: { property: { select: { name: true } }, allocations: { include: { receivable: { select: { period: true } } } } }, orderBy: [{ receivedOn: "desc" }, { id: "asc" }] });
+      include: { property: { select: { name: true } }, allocations: { include: { receivable: { select: { period: true, kind: true } } } } }, orderBy: [{ receivedOn: "desc" }, { id: "asc" }] });
     const expenses = await tx.expense.findMany({ where: { propertyId: property, OR: [{ paidOn: { gte: start, lt: end } }, { voidedOn: { gte: start, lt: end } }] },
       include: { property: { select: { name: true } }, unit: { select: { label: true } } }, orderBy: [{ paidOn: "desc" }, { id: "asc" }] });
     return { receivables, payments, expenses, tenantsByLease: Map.groupBy(parties, (party) => party.leaseId) };

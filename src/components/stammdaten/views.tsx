@@ -64,6 +64,8 @@ const notices: Record<string, string> = {
   archiviert: "Datensatz archiviert.",
   aktiviert: "Datensatz reaktiviert.",
   kondition: "Neue Mietkondition gespeichert.",
+  festgeschrieben: "Abrechnung festgeschrieben. Nachzahlungen und Guthaben sind gebucht.",
+  storniert: "Abrechnung storniert.",
 };
 
 // Einheitliche Erfolgsmeldung nach einer Aktion. Fehler stehen dagegen als role="alert" direkt am Formular.

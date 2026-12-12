@@ -1,9 +1,12 @@
 import { afterAll, expect, it } from "vitest";
 import { getDb } from "../../src/lib/db";
-import { setAllocationKey, setHeatingCharge, setOccupancy } from "../../src/modules/settlement/service";
+import { Prisma } from "../../src/generated/prisma/client";
+import { finalizeSettlement, setAllocationKey, setHeatingCharge, setOccupancy } from "../../src/modules/settlement/service";
+import { financeReport } from "../../src/modules/finance/report";
+import { berlinToday } from "../../src/modules/stammdaten/calendar";
 import { loadDraftInput } from "../../src/modules/settlement/loader";
 import { heatingInput } from "../../src/modules/settlement/validation";
-import { generateReceivables, recordExpense, reverseEntry } from "../../src/modules/finance/service";
+import { assignPayment, generateReceivables, recordExpense, reverseEntry, runFinanceWrite } from "../../src/modules/finance/service";
 import { expenseInput } from "../../src/modules/finance/validation";
 import { masterDataFixture } from "../support/master-data-fixture";
 import { financeFixture } from "../support/finance-fixture";
@@ -53,5 +56,84 @@ it("lädt Vorauszahlungen, Ausgaben und Heizkosten eines Jahres", async () => {
     expect(input.heating[leaseId].toFixed(2)).toBe("410.00");
     expect(input.leases[0].parties).toEqual(["Test Person"]);
     expect(input.units.map((unit) => unit.livingArea.toFixed(2))).toEqual(["85.00"]);
+  } finally { await user.dispose(); }
+});
+
+// Ein Objekt mit einer Einheit, ganzjährig 2000 vermietet, 100,00 € Betriebskostenvorauszahlung je Monat.
+async function settledYear(actor: string, label: string, waterCost: string) {
+  const fixture = await financeFixture(actor, label, "2000-01-01");
+  for (let month = 1; month <= 12; month++) await generateReceivables(actor, new Date(Date.UTC(2000, month - 1, 1)), fixture.propertyId);
+  await recordExpense(actor, water(fixture.propertyId, "2000-06-01", waterCost));
+  return fixture;
+}
+const thisYear = () => financeReport(new Date(Date.UTC(berlinToday().getUTCFullYear(), 0, 1)), 12, null);
+
+it("schreibt fest und bucht eine Nachzahlung mit Snapshot und Audit", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId, leaseId } = await settledYear(user.id, user.prefix, "1500");
+    const before = await thisYear();
+    const id = await finalizeSettlement(user.id, propertyId, 2000);
+    const statement = await db.settlementStatement.findFirstOrThrow({ where: { settlementId: id }, include: { lines: true } });
+    expect([statement.totalCosts.toFixed(2), statement.advances.toFixed(2), statement.result.toFixed(2)]).toEqual(["1500.00", "1200.00", "300.00"]);
+    expect(statement.lines.map((line) => [line.costType, line.amount.toFixed(2)])).toEqual([["WATER", "1500.00"]]);
+    const receivable = await db.rentReceivable.findFirstOrThrow({ where: { leaseId, kind: "SETTLEMENT" } });
+    expect(receivable.settlementAmount.toFixed(2)).toBe("300.00");
+    expect(receivable.settlementStatementId).toBe(statement.id);
+    expect((+receivable.dueOn - +receivable.bookedOn) / 86_400_000).toBe(30);
+    expect(await db.auditEvent.count({ where: { actorId: user.id, action: { in: ["settlement.finalized", "receivable.settlement_created"] } } })).toBe(2);
+    const after = await thisYear();
+    expect(after.scheduled.toFixed(2)).toBe(before.scheduled.toFixed(2));
+  } finally { await user.dispose(); }
+});
+
+it("bucht ein Guthaben als Gutschrift, die keine Einnahme ist", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId } = await settledYear(user.id, user.prefix, "1000");
+    const before = await thisYear();
+    const id = await finalizeSettlement(user.id, propertyId, 2000);
+    const credit = await db.payment.findFirstOrThrow({ where: { settlementStatement: { settlementId: id } } });
+    expect([credit.origin, credit.amount.toFixed(2), credit.note]).toEqual(["SETTLEMENT_CREDIT", "200.00", "Guthaben Nebenkostenabrechnung 2000"]);
+    expect((await thisYear()).received.toFixed(2)).toBe(before.received.toFixed(2));
+  } finally { await user.dispose(); }
+});
+
+it("verweigert zweites gleichzeitiges Festschreiben", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId } = await settledYear(user.id, user.prefix, "1500");
+    const results = await Promise.allSettled([1, 2].map(() => runFinanceWrite(() => finalizeSettlement(user.id, propertyId, 2000))));
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.find((result) => result.status === "rejected")?.reason.message).toBe("Für dieses Jahr wurde bereits eine Abrechnung festgeschrieben.");
+    expect(await db.settlement.count({ where: { propertyId, year: 2000, voidedOn: null } })).toBe(1);
+  } finally { await user.dispose(); }
+});
+
+it("verweigert Festschreiben mit offenen Punkten oder im laufenden Jahr", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId, leaseId } = await settledYear(user.id, user.prefix, "1500");
+    await db.expense.create({ data: { id: crypto.randomUUID(), propertyId, paidOn: new Date("2000-03-01"), amount: "10", category: "OPERATING", description: "Ohne Kostenart" } });
+    await expect(finalizeSettlement(user.id, propertyId, 2000)).rejects.toThrow("Die Abrechnung hat noch offene Punkte.");
+    await expect(finalizeSettlement(user.id, propertyId, berlinToday().getUTCFullYear())).rejects.toThrow("Das Abrechnungsjahr ist noch nicht abgeschlossen.");
+    expect(await db.settlement.count({ where: { propertyId } })).toBe(0);
+    expect(leaseId).toBeTruthy();
+  } finally { await user.dispose(); }
+});
+
+it("sperrt Heizkosten nach dem Festschreiben und Guthaben für fremde Forderungen", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId, leaseId } = await settledYear(user.id, user.prefix, "1000");
+    const id = await finalizeSettlement(user.id, propertyId, 2000);
+    await expect(setHeatingCharge(user.id, heatingInput.parse({ leaseId, year: "2000", amount: "1" }))).rejects.toThrow("Für dieses Jahr ist bereits eine Abrechnung festgeschrieben.");
+    const credit = await db.payment.findFirstOrThrow({ where: { settlementStatement: { settlementId: id } } });
+    const other = await settledYear(user.id, user.prefix + "-2", "10");
+    const foreign = await db.rentReceivable.findFirstOrThrow({ where: { leaseId: other.leaseId } });
+    await db.payment.update({ where: { id: credit.id }, data: { propertyId: other.propertyId } });
+    await expect(assignPayment(user.id, credit.id, crypto.randomUUID(), { receivableId: foreign.id, amount: new Prisma.Decimal("10") }))
+      .rejects.toThrow("Ein Guthaben kann nur mit Forderungen desselben Mietverhältnisses verrechnet werden.");
+    await db.payment.update({ where: { id: credit.id }, data: { propertyId } });
   } finally { await user.dispose(); }
 });
