@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { audit, MasterDataError, writeMasterData } from "@/modules/stammdaten/mutations";
-import type { occupancyInput, settingKeyInput } from "./validation";
+import type { heatingInput, occupancyInput, settingKeyInput } from "./validation";
 
 const error = (message: string) => new MasterDataError(message);
 
@@ -28,5 +28,19 @@ export function setOccupancy(actor: string, data: z.output<typeof occupancyInput
       create: data, update: { persons: data.persons },
     });
     await audit(tx, actor, "occupancy.set", "Lease", data.leaseId);
+  });
+}
+
+// Heizkosten je Mietverhältnis laut Messdienst. Nach dem Festschreiben bleibt der Betrag des Jahres unverändert.
+export async function setHeatingCharge(actor: string, data: z.output<typeof heatingInput>) {
+  return writeMasterData(async (tx) => {
+    const lease = await tx.lease.findUnique({ where: { id: data.leaseId }, select: { unit: { select: { propertyId: true } } } });
+    if (!lease) throw error("Der Mietvertrag ist nicht verfügbar.");
+    if (await tx.settlement.count({ where: { propertyId: lease.unit.propertyId, year: data.year, voidedOn: null } })) {
+      throw error("Für dieses Jahr ist bereits eine Abrechnung festgeschrieben.");
+    }
+    const values = { amount: data.amount, documentId: data.documentId ?? null };
+    await tx.heatingCharge.upsert({ where: { leaseId_year: { leaseId: data.leaseId, year: data.year } }, create: { leaseId: data.leaseId, year: data.year, ...values }, update: values });
+    await audit(tx, actor, "heating_charge.set", "Lease", data.leaseId);
   });
 }

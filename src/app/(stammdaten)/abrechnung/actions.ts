@@ -1,0 +1,36 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { currentSession } from "@/modules/authentication/access";
+import { allowsAccess } from "@/modules/authentication/policy";
+import { MasterDataError } from "@/modules/stammdaten/mutations";
+import type { FormState } from "@/modules/stammdaten/form-state";
+import { runFinanceWrite } from "@/modules/finance/service";
+import { heatingInput } from "@/modules/settlement/validation";
+import { setHeatingCharge } from "@/modules/settlement/service";
+
+function returnTo(form: FormData) {
+  const candidate = form.get("returnTo");
+  return typeof candidate === "string" && /^\/abrechnung\?objekt=[\da-f-]{36}&jahr=\d{4}$/.test(candidate) ? candidate : "/abrechnung";
+}
+
+export async function submit<T>(schema: z.ZodType<T>, form: FormData, operation: (actor: string, data: T) => Promise<unknown>, notice = "gespeichert") {
+  const session = await currentSession();
+  if (!session || !allowsAccess(session, true)) return { message: "Für diese Änderung ist ein Administratorkonto mit bestätigter Anmeldung erforderlich." };
+  const values = schema.safeParse(Object.fromEntries(form));
+  if (!values.success) return { message: "Bitte prüfe die markierten Angaben.", errors: z.flattenError(values.error).fieldErrors };
+  try { await runFinanceWrite(() => operation(session.user.id, values.data)); } catch (cause) {
+    if (cause instanceof MasterDataError) return { message: cause.message };
+    console.error("Nebenkostenvorgang fehlgeschlagen.");
+    return { message: "Der Vorgang konnte nicht gespeichert werden." };
+  }
+  revalidatePath("/", "layout");
+  const target = returnTo(form);
+  redirect(target + (target.includes("?") ? "&" : "?") + "meldung=" + notice);
+}
+
+export async function heatingAction(_: FormState, form: FormData): Promise<FormState> {
+  return submit(heatingInput, form, setHeatingCharge);
+}

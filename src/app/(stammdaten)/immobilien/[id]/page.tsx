@@ -59,6 +59,7 @@ export default async function PropertyPage({ params, searchParams }: DetailProps
           </li>;
         })}
       </ul>
+      <div><ActionLink href={`/abrechnung?objekt=${id}`}>Nebenkostenabrechnung</ActionLink></div>
       {canEdit && <details className="rounded-xl bg-surface p-4"><summary className="cursor-pointer font-medium">Verteilerschlüssel ändern</summary>
         <div className="mt-4"><MasterForm action={allocationKeyAction.bind(null, id)} fields={[
           { name: "costType", label: "Kostenart", type: "select", required: true, options: choices(operatingCostTypes).filter((item) => item.value !== "HEATING") },
