@@ -12,8 +12,8 @@ const control = "w-full min-w-0 rounded-lg border border-border bg-background px
 const euros = (amount: string) => amount.replace(".", ",") + " €";
 const cents = (amount: string) => BigInt(amount.replace(".", ""));
 
-function BankRowForm({ row, dues, propertyId }: { row: BankRow; dues: Due[]; propertyId: string }) {
-  const [result, confirm, pending] = useActionState(confirmBankRow.bind(null, propertyId, row), {});
+function BankRowForm({ row, dues }: { row: BankRow; dues: Due[] }) {
+  const [result, confirm, pending] = useActionState(confirmBankRow.bind(null, row), {});
   const [receivableId, setReceivableId] = useState("");
   const [allocation, setAllocation] = useState("");
   const suggestion = dues.find((due) => due.id === row.suggestedId);
@@ -45,16 +45,17 @@ function BankRowForm({ row, dues, propertyId }: { row: BankRow; dues: Due[]; pro
         </label>
         {result.message && <p role="alert" className="text-sm text-danger">{result.message}</p>}
         <Button type="submit" className="justify-self-start" disabled={pending}>{pending ? "Bucht …" : "Zahlung buchen"}</Button>
-      </form> : <p className="text-sm">Für dieses Objekt gibt es keine offenen Forderungen.</p>}
+      </form> : <p className="text-sm">Es gibt keine offenen Forderungen.</p>}
   </article>;
 }
 
-export function BankImportForm({ propertyId }: { propertyId: string }) {
-  const [preview, upload, pending] = useActionState(previewBankCsv.bind(null, propertyId), {});
+export function BankImportForm() {
+  const [preview, upload, pending] = useActionState(previewBankCsv, {});
   const [revision, setRevision] = useState(0);
 
   return <div className="grid min-w-0 gap-4">
     <form action={upload} className="grid min-w-0 gap-3" onSubmit={() => setRevision((value) => value + 1)}>
+      <p className="text-sm">Der Kontoauszug kann Zahlungen für mehrere Immobilien enthalten. Wähle pro Zahlung die passende Forderung.</p>
       <p className="text-sm">UTF-8-CSV mit Semikolon und höchstens 250 Umsätzen. Die Umsatz-ID muss je Bankumsatz eindeutig und in späteren Auszügen identisch sein. Bei mehreren Konten kann ein stabiles Kontokürzel Teil der ID sein.</p>
       <code className="break-all text-xs">Umsatz-ID;Buchungsdatum;Betrag;Währung;Verwendungszweck</code>
       <p className="text-sm">Datum als TT.MM.JJJJ oder JJJJ-MM-TT, Währung EUR. Gleiche die Vorschau mit bereits manuell erfassten Zahlungen ab.</p>
@@ -66,7 +67,7 @@ export function BankImportForm({ propertyId }: { propertyId: string }) {
     {preview.message && <p role="alert" className="text-sm text-danger">{preview.message}</p>}
     {!pending && preview.rows && <>
       <p role="status" className="text-sm">{preview.rows.length} Zahlungseingänge · {preview.debits} Ausgänge übersprungen.</p>
-      {preview.rows.map((row) => <BankRowForm key={revision + ":" + row.reference} propertyId={propertyId} row={row} dues={preview.dues ?? []} />)}
+      {preview.rows.map((row) => <BankRowForm key={revision + ":" + row.reference} row={row} dues={preview.dues ?? []} />)}
     </>}
   </div>;
 }

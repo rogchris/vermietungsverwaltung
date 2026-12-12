@@ -116,10 +116,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
       </Section>
     </>}
     {view === "zahlungen" && <Section title="Zahlungen">
-      {canEdit && (property ? <details className="min-w-0 rounded-xl bg-surface p-4">
+      {canEdit && <details className="min-w-0 rounded-xl bg-surface p-4">
         <summary className="cursor-pointer font-medium">Bankabgleich</summary>
-        <div className="mt-4"><BankImportForm key={property.id} propertyId={property.id} /></div>
-      </details> : <p className="text-sm text-muted-foreground">Wähle ein Objekt für den Bankabgleich aus.</p>)}
+        <div className="mt-4"><BankImportForm /></div>
+      </details>}
       <p className="text-sm text-muted-foreground">Die Liste zeigt Zahlungen und Stornos im Berichtszeitraum. Guthaben und Zuordnungen zeigen den aktuellen Buchungsstand.</p>
       {!report.payments.length && empty("Keine Zahlungen oder Stornos im gewählten Zeitraum.")}
       {report.payments.map((row) => {

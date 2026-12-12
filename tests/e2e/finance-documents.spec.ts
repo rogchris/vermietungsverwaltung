@@ -265,42 +265,61 @@ test("erstellt eine Bankmappe mit Nachweis und lädt die unveränderte Fassung h
   } finally { await user.dispose(); }
 });
 
-test("zeigt den CSV-Bankumsatz vor der Buchung und blockiert den Wiederimport", async ({ page }) => {
+test("gleicht eine CSV für mehrere Immobilien ab und blockiert den Wiederimport", async ({ page }) => {
   test.setTimeout(60_000);
   const user = await masterDataFixture(true);
   try {
-    const { propertyId, leaseId } = await financeFixture(user.id, user.prefix, "2000-01-01");
-    await financeFixture(user.id, user.prefix, "2000-01-01", propertyId);
+    const first = await financeFixture(user.id, user.prefix + " Haus A", "2000-01-01");
+    const second = await financeFixture(user.id, user.prefix + " Haus B", "2000-01-01");
     const today = berlinToday();
     const day = today.toISOString().slice(0, 10);
-    await generateReceivables(user.id, today, propertyId);
-    const due = await db.rentReceivable.findFirstOrThrow({ where: { leaseId } });
+    await generateReceivables(user.id, today, first.propertyId);
+    await generateReceivables(user.id, today, second.propertyId);
+    const dues = await Promise.all([first, second].map(({ leaseId }) => db.rentReceivable.findFirstOrThrow({ where: { leaseId } })));
     await authenticate(page, user);
 
     const month = day.slice(0, 7);
-    await page.goto("/finanzen?monat=" + month + "&objekt=" + propertyId + "&ansicht=zahlungen");
+    const paymentsUrl = "/finanzen?monat=" + month + "&ansicht=zahlungen";
+    await page.goto(paymentsUrl);
     await page.getByText("Bankabgleich", { exact: true }).click();
     const file = {
       name: "synthetisch.csv", mimeType: "text/csv",
-      buffer: Buffer.from(`Umsatz-ID;Buchungsdatum;Betrag;Währung;Verwendungszweck\n${crypto.randomUUID()};${day};600,00;EUR;Synthetische Miete`),
+      buffer: Buffer.from([
+        "Umsatz-ID;Buchungsdatum;Betrag;Währung;Verwendungszweck",
+        `${crypto.randomUUID()};${day};600,00;EUR;Synthetische Miete A`,
+        `${crypto.randomUUID()};${day};700,00;EUR;Synthetische Miete B`,
+      ].join("\n")),
     };
     const upload = async (input = file) => {
       await page.getByLabel("Kontoauszug (CSV)").setInputFiles(input);
       await page.getByRole("button", { name: "Vorschau anzeigen" }).click();
     };
+    const previewRow = (purpose: string) => page.getByRole("article")
+      .filter({ hasText: purpose }).filter({ has: page.getByRole("button", { name: "Zahlung buchen" }) });
+
     await upload({ ...file, buffer: Buffer.from(file.buffer.toString().replace("600,00", "900,00")) });
-    await expect(page.getByText("Mehrere Forderungen passen zum Betrag.", { exact: false })).toBeVisible();
-    await expect(page.getByLabel("Offene Forderung")).toHaveValue("");
+    const ambiguous = previewRow("Synthetische Miete A");
+    await expect(ambiguous.getByText("Mehrere Forderungen passen zum Betrag.", { exact: false })).toBeVisible();
+    await expect(ambiguous.getByLabel("Offene Forderung")).toHaveValue("");
+    await expect(ambiguous.getByRole("option", { name: user.prefix + " Haus B", exact: false })).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+
     await upload();
-    await expect(page.getByText("Synthetische Miete", { exact: true })).toBeVisible();
-    expect(await db.payment.count({ where: { propertyId } })).toBe(0);
-    await page.getByLabel("Offene Forderung").selectOption(due.id);
-    await expect(page.getByLabel("Zuordnungsbetrag (EUR)")).toHaveValue("600,00");
-    await page.getByRole("button", { name: "Zahlung buchen" }).click();
-    await expect(page.getByText("Zahlung gebucht.", { exact: true })).toBeVisible();
+    await expect(previewRow("Synthetische Miete A").getByRole("heading")).toContainText("600,00 €");
+    const properties = [first.propertyId, second.propertyId];
+    expect(await db.payment.count({ where: { propertyId: { in: properties } } })).toBe(0);
+    for (const [index, suffix] of ["A", "B"].entries()) {
+      const row = previewRow("Synthetische Miete " + suffix);
+      await row.getByLabel("Offene Forderung").selectOption(dues[index].id);
+      await expect(row.getByLabel("Zuordnungsbetrag (EUR)")).toHaveValue(index === 0 ? "600,00" : "700,00");
+      await row.getByRole("button", { name: "Zahlung buchen" }).click();
+      await expect(page.getByText("Zahlung gebucht.", { exact: true })).toHaveCount(index + 1);
+    }
+    const payments = await db.payment.findMany({ where: { propertyId: { in: properties } }, orderBy: { amount: "asc" } });
+    expect(payments.map(({ propertyId }) => propertyId)).toEqual(properties);
+
     await upload();
-    await expect(page.getByText("Bereits verarbeitet.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Bereits verarbeitet.", { exact: true })).toHaveCount(2);
     await expect(page.getByRole("button", { name: "Zahlung buchen" })).toHaveCount(0);
 
     await db.user.update({ where: { id: user.id }, data: { role: "VIEWER" } });
@@ -308,9 +327,11 @@ test("zeigt den CSV-Bankumsatz vor der Buchung und blockiert den Wiederimport", 
     await expect(page.getByRole("main").getByRole("alert")).toContainText("Administratorkonto");
 
     const tabs = page.getByRole("navigation", { name: "Finanzbereiche" });
-    await tabs.getByRole("link", { name: "Forderungen (2)" }).click();
-    await expect(page.getByRole("table", { name: "Mietforderungen im Zeitraum" }).getByText("300,00 €", { exact: true })).toBeVisible();
-    await page.goto("/finanzen?monat=" + month + "&objekt=" + propertyId + "&ansicht=zahlungen");
+    await tabs.getByRole("link", { name: /^Forderungen/ }).click();
+    const table = page.getByRole("table", { name: "Mietforderungen im Zeitraum" });
+    await expect(table.getByRole("row").filter({ hasText: user.prefix + " Haus A" }).getByText("300,00 €", { exact: true })).toBeVisible();
+    await expect(table.getByRole("row").filter({ hasText: user.prefix + " Haus B" }).getByText("200,00 €", { exact: true })).toBeVisible();
+    await page.goto(paymentsUrl);
     await expect(page.getByText("Bankabgleich", { exact: true })).toHaveCount(0);
   } finally { await user.dispose(); }
 });
