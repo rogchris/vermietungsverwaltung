@@ -90,7 +90,7 @@ Variante C ist in A enthalten: Ohne Heizkostenvorauszahlung und ohne Heizkostenb
   - Die Personenzahl je Mietverhältnis wird historisiert, damit ein Wechsel im Jahr tagesgenau zählt. Neu ist eine Tabelle `LeaseOccupancy(leaseId, effectiveFrom, persons)`.
   - Leere Einheiten zählen 0 Personen. Die Kosten verteilen sich dann nur auf belegte Personen-Tage; es fällt kein Leerstandsanteil an.
   - Fehlt bei einem Mietverhältnis die Personenzahl, blockiert der Entwurf das Festschreiben mit einem sichtbaren Hinweis.
-- **Rundung:** Jede Position je Mietverhältnis wird einmal HALF_UP gerundet. Die Rundungsdifferenz zur Gesamtsumme verbleibt beim Vermieter und ist im Entwurf sichtbar. Der Mieter trägt nie mehr als seinen ungerundeten Anteil plus 0,005 €.
+- **Rundung:** Jede Position je Mietverhältnis wird einmal auf volle Cent **abgerundet**. Die Rundungsdifferenz zur Gesamtsumme verbleibt beim Vermieter und ist im Entwurf sichtbar. Der Mieter trägt nie mehr als seinen ungerundeten Anteil. *(Im Plan korrigiert: HALF_UP könnte in Summe mehr als die Gesamtkosten umlegen.)*
 
 **Heizkosten**
 - Je Mietverhältnis und Jahr wird ein Betrag erfasst, der Messdienst-Beleg optional als Dokument verknüpft.
@@ -157,7 +157,8 @@ Variante C ist in A enthalten: Ohne Heizkostenvorauszahlung und ohne Heizkostenb
 - **Guthaben:** Gutschrift, die die Ist-Einnahmen nicht erhöht.
   - Es gibt zwei Wege: Verrechnung mit offenen Forderungen desselben Mietverhältnisses über eine Zuordnung, oder Auszahlung als eigener Ausgang mit Datum.
   - Die konkrete Modellierung (eigene Tabelle `SettlementCredit` mit Verrechnungen, oder Erweiterung von `Payment` um eine Herkunft) entscheidet der Umsetzende. Bedingung: Guthaben dürfen in `financeReport` weder als Eingang noch als Ausgabe zählen. Nur die Auszahlung ist ein Geldabfluss.
-- **`ReportType.SETTLEMENT`** für das PDF über den bestehenden Worker. Die Berichtsdatei wird je `SettlementStatement` erzeugt.
+- **`ReportType.SETTLEMENT`** für das PDF über den bestehenden Worker. Die Berichtsdatei wird je `SettlementStatement` aus dem Snapshot erzeugt. Beim Festschreiben wird sie für den handelnden Admin eingereiht. Andere Nutzer erzeugen sie bei Bedarf selbst, weil Berichtsdownloads je Nutzer autorisiert sind.
+- **Guthaben** (im Plan entschieden): `Payment` mit `origin = SETTLEMENT_CREDIT`. Es zählt nicht zu den Eingängen. Eine Auszahlung (`paidOutOn`, `paidOutAmount`) mindert die Eingänge im Auszahlungszeitraum.
 
 ## Storno
 
