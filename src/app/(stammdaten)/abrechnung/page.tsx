@@ -17,7 +17,9 @@ import { finalizeAction, heatingAction, pdfAction, voidAction } from "./actions"
 const field = "min-h-11 min-w-0 w-full rounded-xl border border-border bg-card px-3";
 
 export default async function SettlementPage({ searchParams }: { searchParams: Search }) {
-  const [session, params, properties] = await Promise.all([requireAccess(), searchParams, settlementProperties()]);
+  // Erst autorisieren, dann Daten lesen.
+  const [session, params] = await Promise.all([requireAccess(), searchParams]);
+  const properties = await settlementProperties();
   const currentYear = berlinToday().getUTCFullYear();
   const parsedYear = yearSchema.safeParse(params.jahr);
   const year = parsedYear.success ? parsedYear.data : currentYear - 1;

@@ -252,3 +252,38 @@ it("bietet archivierte Immobilien für die Schlussabrechnung an", async () => {
     expect((await settlementProperties()).find((row) => row.id === propertyId)?.archived).toBe(true);
   } finally { await user.dispose(); }
 });
+
+const htmlOf = async (userId: string, propertyId: string, type: "PAYMENTS" | "RENT", period: Date) => {
+  const jobId = crypto.randomUUID();
+  await enqueueReport(userId, jobId, propertyId, type, period, 1);
+  return reportHtml(await db.reportJob.findUniqueOrThrow({ where: { id: jobId } }));
+};
+
+it("führt Guthaben und Auszahlung im Zahlungsbericht nicht als Zahlungseingang", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId } = await settledYear(user.id, user.prefix, "1000");
+    const id = await finalizeSettlement(user.id, propertyId, 2000);
+    const credit = await db.payment.findFirstOrThrow({ where: { settlementStatement: { settlementId: id } } });
+    const today = berlinToday();
+    const month = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+    const before = await htmlOf(user.id, propertyId, "PAYMENTS", month);
+    expect(before).not.toContain("<td>Guthaben Nebenkostenabrechnung 2000</td>");
+    await payOutCredit(user.id, { paymentId: credit.id, paidOutOn: today });
+    const after = await htmlOf(user.id, propertyId, "PAYMENTS", month);
+    expect(after).not.toContain("<td>Guthaben Nebenkostenabrechnung 2000</td>");
+    expect(after).toContain("<td>Auszahlung Guthaben Nebenkostenabrechnung 2000</td>");
+    expect(after).toContain("<td>-200,00 €</td>");
+  } finally { await user.dispose(); }
+});
+
+it("kennzeichnet Nachzahlungen im Mietbericht statt sie mit 0 € Miete zu zeigen", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId } = await settledYear(user.id, user.prefix, "1500");
+    await finalizeSettlement(user.id, propertyId, 2000);
+    const html = await htmlOf(user.id, propertyId, "RENT", new Date(Date.UTC(2000, 11, 1)));
+    expect(html).toContain("<td>2000-12</td>");
+    expect(html).toContain("<td>2000-12 · Nachzahlung Nebenkostenabrechnung</td>");
+  } finally { await user.dispose(); }
+});
