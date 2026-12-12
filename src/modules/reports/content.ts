@@ -78,15 +78,18 @@ async function reportTables(job: ReportJob): Promise<Table[]> {
     ["Überfällige Forderungen zum " + displayDate(report.asOf), money(report.overdue)],
   ] };
   if (job.type === "RENT") return [totals, { columns: ["Objekt / Einheit", "Monat", "Kalt", "Betrieb", "Heizung", "Gesamt", "Status zum " + displayDate(report.asOf)],
-    rows: report.dues.map((row) => [label(row), row.period.toISOString().slice(0, 7), money(row.baseRent), money(row.operating), money(row.heating), money(dueAmount(row)), row.status]) }];
+    rows: report.dues.map((row) => [label(row), row.period.toISOString().slice(0, 7) + (row.kind === "SETTLEMENT" ? " · Nachzahlung Nebenkostenabrechnung" : ""),
+      money(row.baseRent), money(row.operating), money(row.heating), money(dueAmount(row)), row.status]) }];
   if (job.type === "ARREARS") return [{ columns: ["Objekt / Einheit", "Vertragsparteien", "Fällig am", "Offen"],
     rows: report.arrears.map((row) => [label(row), row.tenants.map(({ tenant }) => tenant.firstName + " " + tenant.lastName).join(", "), displayDate(row.dueOn), money(row.open)]) },
   { columns: ["Kennzahl", "Betrag"], rows: [["Rückstände zum " + displayDate(report.asOf), money(report.overdue)]] }];
   const payments: Table = { title: "Zahlungseingänge und Stornos", columns: ["Objekt", "Datum", "Buchung", "Betrag"],
-    rows: report.payments.flatMap((p) => [
+    // Gutschriften aus der Nebenkostenabrechnung sind kein Zahlungseingang. Erst ihre Auszahlung erscheint als negative Zeile.
+    rows: report.payments.flatMap((p) => p.origin === "BANK" ? [
       ...(within(p.receivedOn) ? [[p.property.name, displayDate(p.receivedOn), p.note || "Zahlung", money(p.amount)]] : []),
       ...(p.voidedOn && within(p.voidedOn) ? [[p.property.name, displayDate(p.voidedOn), "Storno · " + (p.voidReason ?? ""), money(p.amount.negated())]] : []),
-    ]) };
+    ] : p.paidOutOn && p.paidOutAmount && within(p.paidOutOn)
+      ? [[p.property.name, displayDate(p.paidOutOn), "Auszahlung " + (p.note ?? "Guthaben"), money(p.paidOutAmount.negated())]] : []) };
   if (job.type === "PAYMENTS") return [payments, { columns: ["Kennzahl", "Betrag"], rows: [["Zahlungseingänge netto", money(report.received)]] }];
   const expenses: Table = { title: "Ausgaben und Stornos", columns: ["Objekt", "Datum", "Kategorie / Buchung", "Betrag"],
     rows: report.expenses.flatMap((p) => [
