@@ -76,7 +76,7 @@ export default async function LeasePage({ params, searchParams }: DetailProps) {
       </ul> : <p className="text-sm text-muted-foreground">Noch keine Personenzahl erfasst.</p>}
       {canEdit && <details className="rounded-xl bg-surface p-4"><summary className="cursor-pointer font-medium">Personenzahl erfassen</summary>
         <div className="mt-4"><MasterForm action={occupancyAction.bind(null, id)} fields={[
-          { name: "effectiveFrom", label: "Gültig ab", type: "date", required: true, value: displayIso(lease.startsOn > today ? lease.startsOn : today) },
+          { name: "effectiveFrom", label: "Personenzahl ab (Datum)", type: "date", required: true, value: displayIso(lease.startsOn > today ? lease.startsOn : today) },
           { name: "persons", label: "Anzahl Personen", type: "integer", required: true },
         ]} submit="Personenzahl speichern" /></div>
       </details>}
