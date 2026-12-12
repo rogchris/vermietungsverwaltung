@@ -8,8 +8,8 @@ import { allowsAccess } from "@/modules/authentication/policy";
 import { MasterDataError } from "@/modules/stammdaten/mutations";
 import type { FormState } from "@/modules/stammdaten/form-state";
 import { runFinanceWrite } from "@/modules/finance/service";
-import { heatingInput, settlementTarget } from "@/modules/settlement/validation";
-import { finalizeSettlement, setHeatingCharge } from "@/modules/settlement/service";
+import { heatingInput, settlementTarget, voidSettlementInput } from "@/modules/settlement/validation";
+import { finalizeSettlement, setHeatingCharge, voidSettlement } from "@/modules/settlement/service";
 import { enqueueReport } from "@/modules/reports/jobs";
 import { idSchema } from "@/modules/stammdaten/validation";
 
@@ -54,4 +54,8 @@ export async function pdfAction(_: FormState, form: FormData): Promise<FormState
     return { message: "Der Berichtsauftrag konnte nicht gespeichert werden." };
   }
   redirect("/berichte?auftrag=1");
+}
+
+export async function voidAction(_: FormState, form: FormData): Promise<FormState> {
+  return submit(voidSettlementInput, form, voidSettlement, "storniert");
 }

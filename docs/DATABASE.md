@@ -23,3 +23,10 @@ Laufende oder zukünftige Verträge blockieren das Archivieren zugehöriger Immo
 Die Migrationen 20261109000400 bis 20261109000600 erweitern das Schema additiv. Forderungen speichern Mietbestandteile und Fälligkeit als Snapshot. Ein partieller eindeutiger Index erlaubt nur eine aktive Revision je Vertrag, Monat und Art. Zahlungszuordnungen und Audit schreiben in derselben serialisierbaren Transaktion. Weitere Regeln stehen in FINANCE.md.
 
 Document speichert Typ, Zuordnung, Dateigröße und SHA-256. ReportJob speichert Auftrag, Eigentümer, Versuch, Verarbeitungslease und Status. RentGenerationRun hält die tägliche automatische Erzeugung persistent fest. Archivierte Kontakte können nach Freigabe anonymisiert werden, sodass bestehende fachliche Referenzen erhalten bleiben.
+
+## Nebenkostenabrechnung
+
+Die Migration 20261212000100 erweitert das Schema additiv. Expense erhält die Kostenart `operatingCostType` und die Bezeichnung `operatingCostNote`. CostAllocationKey speichert den Verteilerschlüssel je Objekt und Kostenart, LeaseOccupancy die Personenzahl je Mietvertrag mit Gültigkeitsdatum und HeatingCharge den Heizkostenbetrag je Mietvertrag und Jahr.
+
+Settlement, SettlementStatement und SettlementLine halten eine festgeschriebene Abrechnung als Snapshot. Ein partieller Unique-Index erlaubt höchstens eine nicht stornierte Abrechnung je Objekt und Jahr. RentReceivable erhält die Art `SETTLEMENT` mit `settlementAmount`, Payment die Herkunft `SETTLEMENT_CREDIT` sowie `paidOutOn` und `paidOutAmount`. ReportJob verweist für Abrechnungs-PDFs auf das zugehörige SettlementStatement. Alle Referenzen verwenden `Restrict`.
+

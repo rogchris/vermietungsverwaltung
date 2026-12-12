@@ -1,15 +1,15 @@
 import { afterAll, expect, it } from "vitest";
 import { getDb } from "../../src/lib/db";
 import { Prisma } from "../../src/generated/prisma/client";
-import { finalizeSettlement, setAllocationKey, setHeatingCharge, setOccupancy } from "../../src/modules/settlement/service";
+import { finalizeSettlement, setAllocationKey, setHeatingCharge, setOccupancy, voidSettlement } from "../../src/modules/settlement/service";
 import { financeReport } from "../../src/modules/finance/report";
 import { enqueueReport } from "../../src/modules/reports/jobs";
 import { reportHtml } from "../../src/modules/reports/content";
 import { berlinToday } from "../../src/modules/stammdaten/calendar";
 import { loadDraftInput } from "../../src/modules/settlement/loader";
 import { heatingInput } from "../../src/modules/settlement/validation";
-import { assignPayment, generateReceivables, recordExpense, reverseEntry, runFinanceWrite } from "../../src/modules/finance/service";
-import { expenseInput } from "../../src/modules/finance/validation";
+import { assignPayment, correctReceivable, generateReceivables, payOutCredit, recordExpense, recordPayment, reverseEntry, runFinanceWrite } from "../../src/modules/finance/service";
+import { correctionInput, expenseInput, paymentInput } from "../../src/modules/finance/validation";
 import { masterDataFixture } from "../support/master-data-fixture";
 import { financeFixture } from "../support/finance-fixture";
 
@@ -158,5 +158,72 @@ it("rendert die Abrechnung aus dem Snapshot", async () => {
     expect(html).toContain("Nachzahlung");
     expect(html).toContain("Berechnungshilfe – bitte vor Versand prüfen.");
     expect(() => enqueueReport(user.id, crypto.randomUUID(), propertyId, "SETTLEMENT", new Date("2000-01-01"), 12)).toThrow("Bitte die Nebenkostenabrechnung aus der Abrechnung erstellen.");
+  } finally { await user.dispose(); }
+});
+
+it("storniert eine Abrechnung und erlaubt eine neue Fassung", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId, leaseId } = await settledYear(user.id, user.prefix, "1500");
+    const first = await finalizeSettlement(user.id, propertyId, 2000);
+    await voidSettlement(user.id, { id: first, reason: "Synthetische Korrektur" });
+    expect((await db.settlement.findUniqueOrThrow({ where: { id: first } })).voidReason).toBe("Synthetische Korrektur");
+    expect((await db.rentReceivable.findFirstOrThrow({ where: { leaseId, kind: "SETTLEMENT" } })).voidedOn).not.toBeNull();
+    const second = await finalizeSettlement(user.id, propertyId, 2000);
+    expect((await db.settlement.findUniqueOrThrow({ where: { id: second } })).version).toBe(2);
+    expect(await db.rentReceivable.count({ where: { leaseId, kind: "SETTLEMENT", voidedOn: null } })).toBe(1);
+    expect(await db.auditEvent.count({ where: { actorId: user.id, action: "settlement.voided", targetId: first } })).toBe(1);
+    await expect(voidSettlement(user.id, { id: first, reason: "Erneut" })).rejects.toThrow("Die Abrechnung wurde bereits storniert.");
+  } finally { await user.dispose(); }
+});
+
+it("verweigert Storno bei verrechneter Nachzahlung", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId, leaseId } = await settledYear(user.id, user.prefix, "1500");
+    const id = await finalizeSettlement(user.id, propertyId, 2000);
+    const receivable = await db.rentReceivable.findFirstOrThrow({ where: { leaseId, kind: "SETTLEMENT" } });
+    await recordPayment(user.id, paymentInput.parse({ id: crypto.randomUUID(), propertyId, receivedOn: "2000-12-31", amount: "300", note: "",
+      allocations: [{ receivableId: receivable.id, amount: "300" }] }));
+    await expect(voidSettlement(user.id, { id, reason: "Synthetisch" })).rejects.toThrow("Löse zuerst die Zuordnungen der Nachzahlung oder des Guthabens.");
+    expect((await db.settlement.findUniqueOrThrow({ where: { id } })).voidedOn).toBeNull();
+  } finally { await user.dispose(); }
+});
+
+it("zahlt Restguthaben aus und weist es als Abfluss aus", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId } = await settledYear(user.id, user.prefix, "1000");
+    const id = await finalizeSettlement(user.id, propertyId, 2000);
+    const credit = await db.payment.findFirstOrThrow({ where: { settlementStatement: { settlementId: id } } });
+    await db.rentReceivable.create({ data: { leaseId: (await db.settlementStatement.findFirstOrThrow({ where: { settlementId: id } })).leaseId,
+      period: new Date("2001-01-01"), dueOn: new Date("2001-01-03"), bookedOn: new Date("2001-01-01"), baseRent: 0, operating: 20, heating: 0 } });
+    const due = await db.rentReceivable.findFirstOrThrow({ where: { period: new Date("2001-01-01"), lease: { unit: { propertyId } } } });
+    await assignPayment(user.id, credit.id, crypto.randomUUID(), { receivableId: due.id, amount: new Prisma.Decimal("20") });
+    const today = berlinToday();
+    await payOutCredit(user.id, { paymentId: credit.id, paidOutOn: today });
+    expect((await db.payment.findUniqueOrThrow({ where: { id: credit.id } })).paidOutAmount?.toFixed(2)).toBe("180.00");
+    const report = await financeReport(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)), 1, propertyId);
+    expect(report.received.toFixed(2)).toBe("-180.00");
+    await expect(payOutCredit(user.id, { paymentId: credit.id, paidOutOn: today })).rejects.toThrow("Das Guthaben wurde bereits ausgezahlt.");
+    const later = await db.rentReceivable.create({ data: { leaseId: due.leaseId, period: new Date("2001-02-01"), dueOn: new Date("2001-02-03"), bookedOn: new Date("2001-02-01"), baseRent: 0, operating: 20, heating: 0 } });
+    await expect(assignPayment(user.id, credit.id, crypto.randomUUID(), { receivableId: later.id, amount: new Prisma.Decimal("10") })).rejects.toThrow("Der verfügbare Zahlungsbetrag reicht nicht aus.");
+    await expect(voidSettlement(user.id, { id, reason: "Synthetisch" })).rejects.toThrow("Löse zuerst die Zuordnungen der Nachzahlung oder des Guthabens.");
+  } finally { await user.dispose(); }
+});
+
+it("storniert Nachzahlungen und Guthaben nur über die Abrechnung", async () => {
+  const user = await masterDataFixture();
+  try {
+    const debit = await settledYear(user.id, user.prefix, "1500");
+    await finalizeSettlement(user.id, debit.propertyId, 2000);
+    const receivable = await db.rentReceivable.findFirstOrThrow({ where: { leaseId: debit.leaseId, kind: "SETTLEMENT" } });
+    const message = "Nachzahlungen und Guthaben werden über die Nebenkostenabrechnung storniert.";
+    await expect(reverseEntry(user.id, "receivable", receivable.id, "Synthetisch")).rejects.toThrow(message);
+    await expect(correctReceivable(user.id, correctionInput.parse({ id: receivable.id, reason: "Synthetisch", baseRent: "0", operating: "1", heating: "0" }))).rejects.toThrow(message);
+    const credit = await settledYear(user.id, user.prefix + "-2", "1000");
+    const id = await finalizeSettlement(user.id, credit.propertyId, 2000);
+    const payment = await db.payment.findFirstOrThrow({ where: { settlementStatement: { settlementId: id } } });
+    await expect(reverseEntry(user.id, "payment", payment.id, "Synthetisch")).rejects.toThrow(message);
   } finally { await user.dispose(); }
 });

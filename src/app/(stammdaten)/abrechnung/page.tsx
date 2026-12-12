@@ -12,7 +12,7 @@ import { euro } from "@/components/finance/overview";
 import { Button } from "@/components/ui/button";
 import { SettlementCosts, SettlementHints, StatementCard } from "@/components/settlement/draft";
 import type { Search } from "../routing";
-import { finalizeAction, heatingAction, pdfAction } from "./actions";
+import { finalizeAction, heatingAction, pdfAction, voidAction } from "./actions";
 
 const field = "min-h-11 min-w-0 w-full rounded-xl border border-border bg-card px-3";
 
@@ -24,7 +24,8 @@ export default async function SettlementPage({ searchParams }: { searchParams: S
   const parsedProperty = idSchema.safeParse(params.objekt);
   const property = parsedProperty.success ? properties.find((row) => row.id === parsedProperty.data) : undefined;
   const canEdit = session.user.role === "ADMIN";
-  const years = Array.from({ length: 6 }, (_, index) => currentYear - index);
+  // Die letzten sechs Jahre und das gewählte Jahr, damit eine ältere Auswahl sichtbar bleibt.
+  const years = [...new Set([...Array.from({ length: 6 }, (_, index) => currentYear - index), year])].sort((a, b) => b - a);
 
   const filter = <form method="get" action="/abrechnung" className="grid items-end gap-3 rounded-2xl bg-card p-4 sm:grid-cols-3">
     <label className="grid gap-2 text-sm">Immobilie<select className={field} name="objekt" defaultValue={property?.id ?? ""} required>
@@ -67,6 +68,10 @@ export default async function SettlementPage({ searchParams }: { searchParams: S
           {row.voidedOn ? <StatusBadge tone="muted">Storniert</StatusBadge> : <StatusBadge tone="success">Gültig</StatusBadge>}
         </div>
         {row.voidedOn && <p className="text-muted-foreground">Storniert am {displayDate(row.voidedOn)} · {row.voidReason}</p>}
+        {canEdit && !row.voidedOn && <details><summary className="cursor-pointer text-primary">Abrechnung stornieren</summary>
+          <div className="mt-3"><MasterForm action={voidAction} hidden={{ id: row.id, returnTo }} fields={[{ name: "reason", label: "Begründung", required: true, maxLength: 500 }]}
+            submit="Abrechnung stornieren" confirmation="Abrechnung stornieren? Nachzahlungen und Guthaben dieser Fassung werden ebenfalls storniert." /></div>
+        </details>}
         <ul className="grid gap-1">{row.statements.map((statement) => <li key={statement.id} className="flex flex-wrap justify-between gap-2">
           <span>{statement.lease.unit.label}</span>
           <span className="flex flex-wrap items-center gap-3"><span className="tabular-nums">{statement.result.isNegative() ? "Guthaben " : "Nachzahlung "}{euro(statement.result.abs())}</span>

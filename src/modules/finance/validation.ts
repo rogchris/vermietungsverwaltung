@@ -37,3 +37,4 @@ export const costTypeInput = requestId.extend(costType).superRefine((value, cont
 export const voidInput = z.object({ id: idSchema, reason: requiredText(500) });
 export const correctionInput = voidInput.extend({ baseRent: amount, operating: amount, heating: amount });
 export const financeFilter = z.object({ period: monthInput, propertyId: optional(idSchema), scope: z.enum(["monat", "jahr"]) });
+export const payoutInput = z.object({ paymentId: idSchema, paidOutOn: date });

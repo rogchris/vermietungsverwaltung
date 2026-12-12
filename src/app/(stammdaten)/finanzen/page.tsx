@@ -12,7 +12,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { FinanceTotals, PeriodFilter, euro } from "@/components/finance/overview";
 import { FinanceTable, FinanceTabs, amountCell, cell } from "@/components/finance/tabs";
 import type { Search } from "../routing";
-import { allocationAction, correctionAction, costTypeAction, expenseAction, generateAction, paymentAction, reverseAction } from "./actions";
+import { allocationAction, correctionAction, costTypeAction, expenseAction, payoutAction, generateAction, paymentAction, reverseAction } from "./actions";
 
 const amount = (name = "amount", label = "Betrag (EUR)", value?: string): Field => ({ name, label, value, required: true, type: "decimal" });
 const reason: Field = { name: "reason", label: "Begründung", maxLength: 500, required: true };
@@ -83,12 +83,13 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
               </tr>
               <tr className="border-b border-border last:border-b-0"><td colSpan={6} className="px-3 pb-3">
                 <details><summary className="cursor-pointer text-sm text-primary">
-                  {canEdit && !row.voidedOn ? "Zusammensetzung, Korrektur und Storno" : "Zusammensetzung"}
+                  {canEdit && !row.voidedOn && row.kind === "RENT" ? "Zusammensetzung, Korrektur und Storno" : "Zusammensetzung"}
                   <span className="sr-only"> · {row.lease.unit.label} · {periodLabel(row.period, row.kind)}</span>
                 </summary>
                   <div className="mt-3 grid gap-4">
-                    <Details entries={[["Kaltmiete", euro(row.baseRent)], ["Betriebskosten", euro(row.operating)], ["Heizkosten", euro(row.heating)], ["Korrekturgrund", row.voidReason]]} />
-                    {canEdit && !row.voidedOn && <>
+                    {row.kind === "SETTLEMENT" ? <Details entries={[["Nachzahlung aus der Nebenkostenabrechnung", euro(row.settlementAmount)], ["Stornogrund", row.voidReason]]} />
+                      : <Details entries={[["Kaltmiete", euro(row.baseRent)], ["Betriebskosten", euro(row.operating)], ["Heizkosten", euro(row.heating)], ["Korrekturgrund", row.voidReason]]} />}
+                    {canEdit && !row.voidedOn && row.kind === "RENT" && <>
                       <MasterForm action={correctionAction} hidden={{ id: row.id, returnTo }} submit="Ersatzforderung buchen" fields={[
                         amount("baseRent", "Kaltmiete (EUR)", row.baseRent.toFixed(2)), amount("operating", "Betriebskosten (EUR)", row.operating.toFixed(2)),
                         amount("heating", "Heizkosten (EUR)", row.heating.toFixed(2)), reason,
@@ -117,10 +118,13 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
       <p className="text-sm text-muted-foreground">Die Liste zeigt Zahlungen und Stornos im Berichtszeitraum. Guthaben und Zuordnungen zeigen den aktuellen Buchungsstand.</p>
       {!report.payments.length && empty("Keine Zahlungen oder Stornos im gewählten Zeitraum.")}
       {report.payments.map((row) => {
-        const available = row.amount.minus(sumAmounts(row.allocations.filter((item) => !item.voidedOn)));
+        const available = row.amount.minus(sumAmounts(row.allocations.filter((item) => !item.voidedOn))).minus(row.paidOutAmount ?? 0);
+        const credit = row.origin === "SETTLEMENT_CREDIT";
         return <article key={row.id} className="grid gap-3 rounded-xl bg-surface p-4">
           <h3 className="break-words font-semibold">{row.property.name} · {displayDate(row.receivedOn)} · {euro(row.amount)}</h3>
-          <Details entries={[["Verwendungszweck", row.note || null], ["Aktuell nicht zugeordnet", row.voidedOn ? "Storniert" : euro(available)], ["Storno", row.voidedOn ? displayDate(row.voidedOn) + " · " + row.voidReason : null]]} />
+          <Details entries={[["Verwendungszweck", row.note || null], [credit ? "Noch nicht verrechnet" : "Aktuell nicht zugeordnet", row.voidedOn ? "Storniert" : euro(available)],
+            ["Ausgezahlt", row.paidOutOn && row.paidOutAmount ? displayDate(row.paidOutOn) + " · " + euro(row.paidOutAmount) : null],
+            ["Storno", row.voidedOn ? displayDate(row.voidedOn) + " · " + row.voidReason : null]]} />
           {row.allocations.map((item) => <div key={item.id} className="border-t border-border pt-2 text-sm">
             {periodLabel(item.receivable.period, item.receivable.kind)} · {euro(item.amount)}{item.voidedOn && " · storniert"}
             {canEdit && !item.voidedOn && <details className="mt-2"><summary className="cursor-pointer text-primary">Zuordnung lösen</summary>
@@ -133,7 +137,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
                 available.gt(0) && options.openDues.length > 0 && <MasterForm action={allocationAction.bind(null, row.id)} hidden={{ id: crypto.randomUUID(), returnTo }} submit="Betrag zuordnen" fields={[
                   { name: "receivableId", label: "Forderung", required: true, type: "select", options: options.openDues.map((due) => ({ value: due.id, label: due.lease.unit.label + " · " + periodLabel(due.period, due.kind) + " · " + euro(balance(due, sumAmounts(due.allocations))) })) }, amount(),
                 ]} />}
-              <MasterForm action={reverseAction.bind(null, "payment")} fields={[reason]} hidden={{ id: row.id, returnTo }} submit="Zahlung stornieren" confirmation="Zahlung samt Zuordnungen stornieren?" />
+              {credit ? available.gt(0) && !row.paidOutOn && <MasterForm action={payoutAction} hidden={{ paymentId: row.id, returnTo }} submit="Guthaben auszahlen"
+                fields={[moneyDate("paidOutOn", "Auszahlungsdatum")]} confirmation={`Restguthaben von ${euro(available)} als ausgezahlt buchen?`} />
+                : <MasterForm action={reverseAction.bind(null, "payment")} fields={[reason]} hidden={{ id: row.id, returnTo }} submit="Zahlung stornieren" confirmation="Zahlung samt Zuordnungen stornieren?" />}
             </div>
           </details>}
         </article>;

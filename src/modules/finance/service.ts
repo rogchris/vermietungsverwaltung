@@ -6,6 +6,7 @@ import { balance, monthlyRent, periodBounds, sumAmounts } from "./calculation";
 import type { allocationInput, correctionInput, costTypeInput, expenseInput, paymentInput } from "./validation";
 
 const error = (message: string) => new MasterDataError(message);
+const settlementOnly = "Nachzahlungen und Guthaben werden über die Nebenkostenabrechnung storniert.";
 
 export function generateReceivables(actor: string | null, period: Date, propertyId: string | null, scheduled = false) {
   const today = berlinToday();
@@ -53,7 +54,7 @@ async function allocate(tx: Prisma.TransactionClient, actor: string, paymentId: 
     const statement = payment.settlementStatementId ? await tx.settlementStatement.findUnique({ where: { id: payment.settlementStatementId }, select: { leaseId: true } }) : null;
     if (statement?.leaseId !== due.leaseId) throw error("Ein Guthaben kann nur mit Forderungen desselben Mietverhältnisses verrechnet werden.");
   }
-  if (!data.amount.gt(0) || payment.amount.minus(sumAmounts(payment.allocations)).lt(data.amount)) throw error("Der verfügbare Zahlungsbetrag reicht nicht aus.");
+  if (!data.amount.gt(0) || payment.amount.minus(sumAmounts(payment.allocations)).minus(payment.paidOutAmount ?? 0).lt(data.amount)) throw error("Der verfügbare Zahlungsbetrag reicht nicht aus.");
   if (balance(due, sumAmounts(due.allocations)).lt(data.amount)) throw error("Die Zuordnung übersteigt die offene Forderung.");
   await tx.allocation.create({ data: { id, paymentId, receivableId: due.id, amount: data.amount, allocatedOn: berlinToday() } });
   await audit(tx, actor, "payment.allocated", "Allocation", id);
@@ -102,10 +103,26 @@ export function assignOperatingCostType(actor: string, data: Pick<z.output<typeo
   });
 }
 
+// Zahlt den nicht verrechneten Rest einer Gutschrift aus der Nebenkostenabrechnung aus.
+export function payOutCredit(actor: string, data: { paymentId: string; paidOutOn: Date }) {
+  if (data.paidOutOn > berlinToday()) throw error("Das Auszahlungsdatum liegt in der Zukunft.");
+  return writeMasterData(async (tx) => {
+    const payment = await tx.payment.findUnique({ where: { id: data.paymentId }, include: { allocations: { where: { voidedOn: null }, select: { amount: true } } } });
+    if (!payment || payment.voidedOn || payment.origin !== "SETTLEMENT_CREDIT") throw error("Das Guthaben ist nicht verfügbar.");
+    if (payment.paidOutOn) throw error("Das Guthaben wurde bereits ausgezahlt.");
+    const rest = payment.amount.minus(sumAmounts(payment.allocations));
+    if (!rest.gt(0)) throw error("Das Guthaben ist bereits vollständig verrechnet.");
+    await tx.payment.update({ where: { id: payment.id }, data: { paidOutOn: data.paidOutOn, paidOutAmount: rest } });
+    await audit(tx, actor, "payment.credit_paid_out", "Payment", payment.id);
+  });
+}
+
 export function reverseEntry(actor: string, kind: "payment" | "allocation" | "expense" | "receivable", id: string, reason: string) {
   const data = { voidedOn: berlinToday(), voidReason: reason };
   return writeMasterData(async (tx) => {
     const where = { id, voidedOn: null };
+    if ((kind === "payment" && await tx.payment.count({ where: { id, origin: "SETTLEMENT_CREDIT" } }))
+      || (kind === "receivable" && await tx.rentReceivable.count({ where: { id, kind: "SETTLEMENT" } }))) throw error(settlementOnly);
     let changed;
     if (kind === "payment") {
       changed = await tx.payment.updateMany({ where, data });
@@ -127,6 +144,7 @@ export function correctReceivable(actor: string, data: z.output<typeof correctio
   return writeMasterData(async (tx) => {
     const old = await tx.rentReceivable.findUnique({ where: { id: data.id } });
     if (!old || old.voidedOn) throw error("Die Forderung ist nicht mehr aktiv.");
+    if (old.kind === "SETTLEMENT") throw error(settlementOnly);
     if (await tx.allocation.count({ where: { receivableId: old.id, voidedOn: null } })) throw error("Löse zuerst die Zahlungszuordnungen dieser Forderung.");
     const today = berlinToday();
     await tx.rentReceivable.update({ where: { id: old.id }, data: { voidedOn: today, voidReason: data.reason } });

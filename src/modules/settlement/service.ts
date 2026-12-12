@@ -96,3 +96,26 @@ export async function finalizeSettlement(actor: string, propertyId: string, year
     throw cause;
   }
 }
+
+// Storniert eine Abrechnung samt Nachzahlungen und Gutschriften. Verrechnete oder ausgezahlte Beträge müssen vorher gelöst werden.
+export function voidSettlement(actor: string, data: { id: string; reason: string }) {
+  return writeMasterData(async (tx) => {
+    const settlement = await tx.settlement.findUnique({ where: { id: data.id }, include: { statements: { select: { id: true } } } });
+    if (!settlement) throw error("Die Abrechnung ist nicht verfügbar.");
+    if (settlement.voidedOn) throw error("Die Abrechnung wurde bereits storniert.");
+    const statementIds = settlement.statements.map((row) => row.id);
+    const linked = { settlementStatementId: { in: statementIds }, voidedOn: null };
+    const blocked = await tx.allocation.count({ where: { voidedOn: null, OR: [{ receivable: linked }, { payment: linked }] } })
+      + await tx.payment.count({ where: { ...linked, paidOutOn: { not: null } } });
+    if (blocked) throw error("Löse zuerst die Zuordnungen der Nachzahlung oder des Guthabens.");
+    const voided = { voidedOn: berlinToday(), voidReason: data.reason };
+    const receivables = await tx.rentReceivable.findMany({ where: linked, select: { id: true } });
+    const payments = await tx.payment.findMany({ where: linked, select: { id: true } });
+    await tx.rentReceivable.updateMany({ where: linked, data: voided });
+    await tx.payment.updateMany({ where: linked, data: voided });
+    await tx.settlement.update({ where: { id: settlement.id }, data: voided });
+    await audit(tx, actor, "settlement.voided", "Settlement", settlement.id);
+    for (const row of receivables) await audit(tx, actor, "receivable.reversed", "RentReceivable", row.id);
+    for (const row of payments) await audit(tx, actor, "payment.reversed", "Payment", row.id);
+  });
+}
