@@ -3,6 +3,8 @@ import { getDb } from "../../src/lib/db";
 import { Prisma } from "../../src/generated/prisma/client";
 import { finalizeSettlement, setAllocationKey, setHeatingCharge, setOccupancy } from "../../src/modules/settlement/service";
 import { financeReport } from "../../src/modules/finance/report";
+import { enqueueReport } from "../../src/modules/reports/jobs";
+import { reportHtml } from "../../src/modules/reports/content";
 import { berlinToday } from "../../src/modules/stammdaten/calendar";
 import { loadDraftInput } from "../../src/modules/settlement/loader";
 import { heatingInput } from "../../src/modules/settlement/validation";
@@ -135,5 +137,26 @@ it("sperrt Heizkosten nach dem Festschreiben und Guthaben für fremde Forderunge
     await expect(assignPayment(user.id, credit.id, crypto.randomUUID(), { receivableId: foreign.id, amount: new Prisma.Decimal("10") }))
       .rejects.toThrow("Ein Guthaben kann nur mit Forderungen desselben Mietverhältnisses verrechnet werden.");
     await db.payment.update({ where: { id: credit.id }, data: { propertyId } });
+  } finally { await user.dispose(); }
+});
+
+it("rendert die Abrechnung aus dem Snapshot", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId } = await settledYear(user.id, user.prefix, "1500");
+    const id = await finalizeSettlement(user.id, propertyId, 2000);
+    const statement = await db.settlementStatement.findFirstOrThrow({ where: { settlementId: id } });
+    const expense = await db.expense.findFirstOrThrow({ where: { propertyId } });
+    await reverseEntry(user.id, "expense", expense.id, "Synthetischer Storno nach dem Festschreiben");
+    const jobId = crypto.randomUUID();
+    await enqueueReport(user.id, jobId, propertyId, "SETTLEMENT", new Date("2000-01-01"), 12, statement.id);
+    const html = await reportHtml(await db.reportJob.findUniqueOrThrow({ where: { id: jobId } }));
+    expect(html).toContain("Nebenkostenabrechnung");
+    expect(html).toContain("Berichtszeitraum 01.01.2000 – 31.12.2000");
+    expect(html).toContain("Test Person");
+    expect(html).toContain("1.500,00 €");
+    expect(html).toContain("Nachzahlung");
+    expect(html).toContain("Berechnungshilfe – bitte vor Versand prüfen.");
+    expect(() => enqueueReport(user.id, crypto.randomUUID(), propertyId, "SETTLEMENT", new Date("2000-01-01"), 12)).toThrow("Bitte die Nebenkostenabrechnung aus der Abrechnung erstellen.");
   } finally { await user.dispose(); }
 });

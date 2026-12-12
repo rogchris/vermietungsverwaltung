@@ -13,8 +13,9 @@ import { bankPayload } from "@/modules/bank-package/service";
 const maxAttempts = 3;
 export const artifactName = (id: string, attempts: number) => id + "-" + attempts + ".pdf";
 
-export function enqueueReport(userId: string, id: string, propertyId: string | null, type: ReportType, period: Date, months: number) {
+export function enqueueReport(userId: string, id: string, propertyId: string | null, type: ReportType, period: Date, months: number, settlementStatementId?: string) {
   if (type === "BANK_PACKAGE") throw new MasterDataError("Bitte die Bankmappe aus einem Kaufprojekt erstellen.");
+  if (type === "SETTLEMENT" && !settlementStatementId) throw new MasterDataError("Bitte die Nebenkostenabrechnung aus der Abrechnung erstellen.");
   if (type === "ANNUAL" && !propertyId) throw new MasterDataError("Bitte eine Immobilie für die Jahresübersicht wählen.");
   const start = new Date(period);
   if (type === "ANNUAL") { start.setUTCMonth(0); months = 12; }
@@ -22,7 +23,10 @@ export function enqueueReport(userId: string, id: string, propertyId: string | n
     if (await existingReport(tx, id, userId, type)) return;
     if (propertyId && !await tx.property.findUnique({ where: { id: propertyId }, select: { id: true } })) throw new MasterDataError("Die Immobilie wurde nicht gefunden.");
     await checkQueueCapacity(tx, userId);
-    await tx.reportJob.create({ data: { id, userId, propertyId, type, period: start, months } });
+    if (settlementStatementId && !await tx.settlementStatement.findFirst({ where: { id: settlementStatementId, settlement: { propertyId: propertyId ?? undefined } }, select: { id: true } })) {
+      throw new MasterDataError("Die Abrechnung wurde nicht gefunden.");
+    }
+    await tx.reportJob.create({ data: { id, userId, propertyId, type, period: start, months, settlementStatementId: type === "SETTLEMENT" ? settlementStatementId : null } });
     await audit(tx, userId, "report.queued", "ReportJob", id);
   });
 }

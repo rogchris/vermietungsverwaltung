@@ -10,6 +10,8 @@ import type { FormState } from "@/modules/stammdaten/form-state";
 import { runFinanceWrite } from "@/modules/finance/service";
 import { heatingInput, settlementTarget } from "@/modules/settlement/validation";
 import { finalizeSettlement, setHeatingCharge } from "@/modules/settlement/service";
+import { enqueueReport } from "@/modules/reports/jobs";
+import { idSchema } from "@/modules/stammdaten/validation";
 
 function returnTo(form: FormData) {
   const candidate = form.get("returnTo");
@@ -37,4 +39,19 @@ export async function heatingAction(_: FormState, form: FormData): Promise<FormS
 
 export async function finalizeAction(_: FormState, form: FormData): Promise<FormState> {
   return submit(settlementTarget, form, (actor, data) => finalizeSettlement(actor, data.propertyId, data.year), "festgeschrieben");
+}
+
+// PDFs dürfen alle angemeldeten Rollen erzeugen. Der Download ist wie alle Berichte an das eigene Konto gebunden.
+export async function pdfAction(_: FormState, form: FormData): Promise<FormState> {
+  const session = await currentSession();
+  if (!session || !allowsAccess(session)) return { message: "Bitte erneut anmelden." };
+  const values = settlementTarget.extend({ statementId: idSchema }).safeParse(Object.fromEntries(form));
+  if (!values.success) return { message: "Bitte prüfe die Auswahl." };
+  try {
+    await enqueueReport(session.user.id, crypto.randomUUID(), values.data.propertyId, "SETTLEMENT", new Date(Date.UTC(values.data.year, 0, 1)), 12, values.data.statementId);
+  } catch (cause) {
+    if (cause instanceof MasterDataError) return { message: cause.message };
+    return { message: "Der Berichtsauftrag konnte nicht gespeichert werden." };
+  }
+  redirect("/berichte?auftrag=1");
 }

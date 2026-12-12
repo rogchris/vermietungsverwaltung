@@ -12,7 +12,7 @@ import { euro } from "@/components/finance/overview";
 import { Button } from "@/components/ui/button";
 import { SettlementCosts, SettlementHints, StatementCard } from "@/components/settlement/draft";
 import type { Search } from "../routing";
-import { finalizeAction, heatingAction } from "./actions";
+import { finalizeAction, heatingAction, pdfAction } from "./actions";
 
 const field = "min-h-11 min-w-0 w-full rounded-xl border border-border bg-card px-3";
 
@@ -69,7 +69,8 @@ export default async function SettlementPage({ searchParams }: { searchParams: S
         {row.voidedOn && <p className="text-muted-foreground">Storniert am {displayDate(row.voidedOn)} · {row.voidReason}</p>}
         <ul className="grid gap-1">{row.statements.map((statement) => <li key={statement.id} className="flex flex-wrap justify-between gap-2">
           <span>{statement.lease.unit.label}</span>
-          <span className="tabular-nums">{statement.result.isNegative() ? "Guthaben " : "Nachzahlung "}{euro(statement.result.abs())}</span>
+          <span className="flex flex-wrap items-center gap-3"><span className="tabular-nums">{statement.result.isNegative() ? "Guthaben " : "Nachzahlung "}{euro(statement.result.abs())}</span>
+            <MasterForm action={pdfAction} hidden={{ statementId: statement.id, propertyId: property.id, year: String(year) }} submit={`PDF erstellen · ${statement.lease.unit.label}`} /></span>
         </li>)}</ul>
       </li>)}</ul>
     </Section>}
