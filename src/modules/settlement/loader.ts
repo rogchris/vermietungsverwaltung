@@ -2,6 +2,7 @@ import { getDb } from "@/lib/db";
 import { Prisma } from "@/generated/prisma/client";
 import { balance, sumAmounts } from "@/modules/finance/calculation";
 import { berlinToday } from "@/modules/stammdaten/calendar";
+import { compareAnnualCosts } from "./review";
 import { advanceShare, type DraftInput } from "./calculation";
 
 type Client = Prisma.TransactionClient;
@@ -39,6 +40,25 @@ export async function loadDraftInput(propertyId: string, year: number, client?: 
     keys: Object.fromEntries(keys.map((row) => [row.costType, row.key])),
     heating: Object.fromEntries(heating.map((row) => [row.leaseId, row.amount])),
   };
+}
+
+export function loadSettlementReview(propertyId: string, year: number) {
+  return getDb().$transaction(async (tx) => {
+    const expenses = { propertyId, category: "OPERATING", voidedOn: null } as const;
+    const [input, prior, missingDocuments] = await Promise.all([
+      loadDraftInput(propertyId, year, tx),
+      tx.expense.groupBy({
+        by: ["operatingCostType"], where: { ...expenses, paidOn: bounds(year - 1) }, _sum: { amount: true },
+      }),
+      tx.expense.findMany({
+        where: { ...expenses, paidOn: bounds(year), documents: { none: {} } },
+        select: { id: true, description: true, paidOn: true, amount: true },
+        orderBy: [{ paidOn: "asc" }, { id: "asc" }],
+      }),
+    ]);
+    const priorTotals = new Map(prior.map((row) => [row.operatingCostType, row._sum.amount ?? zero]));
+    return { input, costs: compareAnnualCosts(input.expenses, priorTotals), hasPrior: prior.length > 0, missingDocuments };
+  }, { isolationLevel: "RepeatableRead" });
 }
 
 // Offene Vorauszahlungsforderungen des Jahres je Mietverhältnis zum heutigen Tag, als Hinweis zur Abrechnung.

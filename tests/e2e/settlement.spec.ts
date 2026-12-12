@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { getDb } from "../../src/lib/db";
-import { generateReceivables } from "../../src/modules/finance/service";
+import { expenseInput } from "../../src/modules/finance/validation";
+import { generateReceivables, recordExpense } from "../../src/modules/finance/service";
 import { processNextReport } from "../../src/modules/reports/jobs";
 import { renderPdf } from "../../src/modules/reports/pdf";
 import { masterDataFixture } from "../support/master-data-fixture";
@@ -38,6 +39,11 @@ test("erstellt eine Nebenkostenabrechnung, schreibt sie fest und lädt das PDF h
   try {
     const { propertyId } = await financeFixture(user.id, user.prefix, "2000-01-01");
     for (let month = 0; month < 12; month++) await generateReceivables(user.id, new Date(Date.UTC(2000, month, 1)), propertyId);
+    const expense = { propertyId, unitId: "", category: "OPERATING", vendor: "" };
+    await recordExpense(user.id, expenseInput.parse({ ...expense, id: crypto.randomUUID(), paidOn: "1999-06-01",
+      amount: "1200", operatingCostType: "WATER", description: "Synthetische Vorjahresrechnung" }));
+    await recordExpense(user.id, expenseInput.parse({ ...expense, id: crypto.randomUUID(), paidOn: "2000-06-02",
+      amount: "100", operatingCostType: "HEATING", description: "Synthetische Heizkosten" }));
     await authenticate(page, user);
 
     await page.goto("/finanzen?monat=2000-06&objekt=" + propertyId);
@@ -53,6 +59,13 @@ test("erstellt eine Nebenkostenabrechnung, schreibt sie fest und lädt das PDF h
     await page.goto(`/abrechnung?objekt=${propertyId}&jahr=2000`);
     await expect(page.getByRole("heading", { name: "Nebenkostenabrechnung", level: 1 })).toBeVisible();
     await expect(page.getByLabel("Abrechnungsjahr")).toHaveValue("2000");
+    const review = page.locator("section").filter({ has: page.getByRole("heading", { name: "Abrechnung prüfen" }) });
+    const comparison = review.getByRole("table", { name: "Betriebskosten im Vorjahresvergleich" });
+    await expect(comparison.getByRole("row").filter({ hasText: "Wasserversorgung" }).getByText("+300,00 €")).toBeVisible();
+    await expect(review.getByRole("table", { name: "Betriebskosten ohne Beleg" }).getByText("Synthetische Wasserrechnung")).toBeVisible();
+    await expect(review.getByText("Differenz (Ausgaben minus Messdienst)")).toBeVisible();
+    await expect(review.locator("dd").filter({ hasText: "100,00 €" })).toHaveCount(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
     const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "Testeinheit · Test Person" }) });
     await expect(card.getByText("Nachzahlung")).toBeVisible();
     await expect(card.getByText("300,00 €")).toBeVisible();
@@ -60,6 +73,7 @@ test("erstellt eine Nebenkostenabrechnung, schreibt sie fest und lädt das PDF h
     await page.getByRole("dialog").getByRole("button", { name: "Abrechnung festschreiben" }).click();
     await expect(page.getByText("Abrechnung festgeschrieben. Nachzahlungen und Guthaben sind gebucht.")).toBeVisible();
     await expect(page.getByText("Fassung 1 · festgeschrieben am")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Abrechnung prüfen" })).toHaveCount(0);
 
     await page.getByRole("button", { name: "PDF erstellen · Testeinheit" }).click();
     await expect(page.getByText("Bericht beauftragt.")).toBeVisible();
