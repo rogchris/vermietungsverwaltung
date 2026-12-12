@@ -25,6 +25,7 @@ export function propertyDetail(id: string) {
     where: { id },
     include: {
       acquisitionSource: { select: { id: true } },
+      allocationKeys: { select: { costType: true, key: true } },
       units: {
         orderBy: { label: "asc" },
         include: { leases: { where: activeLeaseOn(berlinToday()), select: { id: true }, take: 1 } },

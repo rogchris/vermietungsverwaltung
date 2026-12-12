@@ -20,7 +20,8 @@ Administratoren und Betrachter arbeiten in einem gemeinsamen Bestand. Beide Roll
 | --- | --- | --- | --- | --- |
 | Fachseiten und reguläre Dokumente des gemeinsamen Bestands lesen | Verweigert | Verweigert | Erlaubt | Erlaubt |
 | Stammdaten, Finanzen und Kaufprojekte ändern oder Dokumente hochladen | Verweigert | Verweigert | Verweigert | Erlaubt |
-| Bericht oder Bankmappe beauftragen | Verweigert | Verweigert | Erlaubt | Erlaubt |
+| Nebenkostenabrechnung festschreiben, stornieren, Schlüssel, Personenzahl und Heizkosten erfassen, Guthaben auszahlen | Verweigert | Verweigert | Verweigert | Erlaubt |
+| Bericht, Abrechnungs-PDF oder Bankmappe beauftragen | Verweigert | Verweigert | Erlaubt | Erlaubt |
 | Fertiges PDF aus einem eigenen Berichts- oder Bankmappenauftrag abrufen | Verweigert | Verweigert | Erlaubt | Erlaubt |
 | Originalanlage einer eigenen Bankmappe abrufen | Verweigert | Verweigert | Erlaubt | Erlaubt |
 | PDF oder Originalanlage aus einem fremden Auftrag abrufen | Verweigert | Verweigert | Verweigert | Verweigert |

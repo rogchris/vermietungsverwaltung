@@ -9,6 +9,7 @@ Vermietungsverwaltung ist eine deutschsprachige Webanwendung für Mietverträge,
 - Zeigt im Dashboard Kennzahlen und offene Aufgaben. Neue Nutzer führt eine Checkliste „Erste Schritte“ durch die Einrichtung.
 - Verwaltet Immobilien, Einheiten und Mietvertragsparteien und hält frühere Mietkonditionen fest.
 - Erzeugt Monatsforderungen aus den gültigen Mietkonditionen und erfasst Teilzahlungen und Ausgaben. [Finanzregeln](docs/FINANCE.md)
+- Erstellt die jährliche Nebenkostenabrechnung je Mietverhältnis: Kostenarten nach BetrKV, Verteilerschlüssel je Objekt, Heizkosten laut Messdienst, Festschreiben mit Buchung von Nachzahlung oder Guthaben und PDF. Verbrauchsabrechnung aus Zählerständen ist nicht enthalten. [Finanzregeln](docs/FINANCE.md#nebenkostenabrechnung)
 - Legt hochgeladene Dokumente im privaten Dateispeicher ab. Ein separater Worker verarbeitet PDF-Berichtsaufträge.
 - Berechnet Ankaufsszenarien und stellt eine Bankmappe zusammen. [Ankauf](docs/ACQUISITION.md) · [Bankmappe](docs/BANK_PACKAGE.md)
 

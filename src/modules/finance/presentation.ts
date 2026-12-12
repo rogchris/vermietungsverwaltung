@@ -6,6 +6,16 @@ export const categories = {
   OPERATING: "Betriebskosten", MODERNIZATION: "Modernisierung", OTHER: "Sonstige Kosten",
 } as const;
 
+// Kostenarten nach § 2 BetrKV. Heizung umfasst Heizung und Warmwasser (Nr. 4–6).
+export const operatingCostTypes = {
+  PROPERTY_TAX: "Grundsteuer", WATER: "Wasserversorgung", SEWAGE: "Entwässerung", HEATING: "Heizung und Warmwasser",
+  ELEVATOR: "Aufzug", STREET_CLEANING: "Straßenreinigung", WASTE: "Müllbeseitigung", BUILDING_CLEANING: "Gebäudereinigung und Ungezieferbekämpfung",
+  GARDEN: "Gartenpflege", LIGHTING: "Beleuchtung", CHIMNEY: "Schornsteinreinigung", INSURANCE: "Sach- und Haftpflichtversicherung",
+  CARETAKER: "Hauswart", ANTENNA_CABLE: "Antenne / Breitbandnetz", LAUNDRY: "Einrichtungen der Wäschepflege", OTHER: "Sonstige Betriebskosten",
+} as const;
+
+export const allocationKeys = { AREA: "Wohnfläche", UNITS: "Anzahl Einheiten", PERSONS: "Personen", DIRECT: "Direkt zugeordnet" } as const;
+
 export function financeSelection(params: Record<string, unknown>) {
   const fallback = berlinToday().toISOString().slice(0, 7);
   const month = typeof params.monat === "string" ? params.monat : fallback;

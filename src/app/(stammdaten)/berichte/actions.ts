@@ -11,7 +11,7 @@ import { idSchema, optional } from "@/modules/stammdaten/validation";
 import { MasterDataError } from "@/modules/stammdaten/mutations";
 import { monthInput } from "@/modules/finance/validation";
 
-const input = z.object({ id: idSchema, propertyId: optional(idSchema), type: z.enum(ReportType), period: monthInput, scope: z.enum(["monat", "jahr"]) });
+const input = z.object({ id: idSchema, propertyId: optional(idSchema), type: z.enum(ReportType).refine((type) => type !== "SETTLEMENT"), period: monthInput, scope: z.enum(["monat", "jahr"]) });
 
 export async function queueReportAction(_: FormState, form: FormData) {
   const session = await currentSession();

@@ -3,13 +3,15 @@ import type { ReportJob } from "@/generated/prisma/client";
 import { dueAmount, periodBounds } from "@/modules/finance/calculation";
 import { financeReport } from "@/modules/finance/report";
 import { categories } from "@/modules/finance/presentation";
+import { keyLabel } from "@/modules/settlement/calculation";
+import { openAdvances } from "@/modules/settlement/loader";
 import { berlinToday } from "@/modules/stammdaten/calendar";
 import { displayDate, displayDecimal, displayPeriod, propertyTypes, unitStatuses, unitUses } from "@/modules/stammdaten/presentation";
 
 export const reportTypes = {
   BANK_PACKAGE: "Bankmappe",
   PROPERTY: "Immobilien-Stammdatenblatt", RENT: "Mietübersicht", TENANTS: "Mieterliste", PAYMENTS: "Zahlungsübersicht",
-  ARREARS: "Mietrückstandsliste", CASHFLOW: "Einnahmen-Ausgaben-Bericht", ANNUAL: "Jahresübersicht je Immobilie",
+  ARREARS: "Mietrückstandsliste", CASHFLOW: "Einnahmen-Ausgaben-Bericht", ANNUAL: "Jahresübersicht je Immobilie", SETTLEMENT: "Nebenkostenabrechnung",
 } as const;
 
 type Table = { title?: string; columns: string[]; rows: (string | number)[][] };
@@ -19,6 +21,31 @@ const escape = (value: string | number) => String(value).replace(/[&<>"']/g, (c)
 async function reportTables(job: ReportJob): Promise<Table[]> {
   const db = getDb();
   const { start, end } = periodBounds(job.period, job.months);
+  if (job.type === "SETTLEMENT") {
+    const statement = await db.settlementStatement.findUniqueOrThrow({ where: { id: job.settlementStatementId ?? "" }, include: {
+      settlement: true, lines: { orderBy: { position: "asc" } },
+      lease: { include: { unit: true, tenants: { include: { tenant: { select: { firstName: true, lastName: true } } }, orderBy: { tenant: { lastName: "asc" } } } } },
+    } });
+    const { settlement, lease } = statement;
+    const result = statement.result;
+    const open = (await openAdvances(settlement.propertyId, settlement.year))[lease.id];
+    return [
+      { title: "Abrechnung", columns: ["Angabe", "Wert"], rows: [
+        ["Mietpartei", lease.tenants.map(({ tenant }) => tenant.firstName + " " + tenant.lastName).join(", ") || "–"],
+        ["Einheit", lease.unit.label], ["Abrechnungsjahr", settlement.year], ["Tage im Abrechnungszeitraum", statement.days],
+        ["Fassung", settlement.version + " vom " + displayDate(settlement.settledOn)],
+        ...(settlement.voidedOn ? [["Status", "Storniert am " + displayDate(settlement.voidedOn) + " – " + (settlement.voidReason ?? "")]] : []),
+      ] },
+      { title: "Kostenaufstellung", columns: ["Kostenart", "Gesamtkosten", "Schlüssel", "Grundlage und Anteil", "Ihr Anteil"],
+        rows: statement.lines.map((line) => [line.label, money(line.totalAmount), keyLabel(line.key), line.basis + "\n" + line.share, money(line.amount)]) },
+      { title: "Ergebnis", columns: ["Position", "Betrag"], rows: [
+        ["Ihre Kosten", money(statement.totalCosts)], ["Geleistete Vorauszahlungen (gebucht)", money(statement.advances)],
+        [result.isNegative() ? "Guthaben" : "Nachzahlung", money(result.abs())],
+        ...(open?.gt(0) ? [["Davon noch offene Vorauszahlungen (Stand " + displayDate(berlinToday()) + ", bleiben als Forderung bestehen)", money(open)]] : []),
+      ] },
+      { title: "Hinweis", columns: ["Hinweis"], rows: [["Berechnungshilfe – bitte vor Versand prüfen."]] },
+    ];
+  }
   if (job.type === "PROPERTY") {
     const properties = await db.property.findMany({ where: { id: job.propertyId ?? undefined }, include: { units: { orderBy: { label: "asc" } } }, orderBy: { name: "asc" } });
     return properties.flatMap((p) => [

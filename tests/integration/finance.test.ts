@@ -3,7 +3,7 @@ import { getDb } from "../../src/lib/db";
 import { berlinToday } from "../../src/modules/stammdaten/calendar";
 import { addRentCondition } from "../../src/modules/leases/service";
 import { conditionInput } from "../../src/modules/leases/validation";
-import { assignPayment, correctReceivable, generateReceivables, recordExpense, recordPayment, reverseEntry } from "../../src/modules/finance/service";
+import { assignOperatingCostType, assignPayment, correctReceivable, generateReceivables, recordExpense, recordPayment, reverseEntry } from "../../src/modules/finance/service";
 import { balance, periodBounds, sumAmounts } from "../../src/modules/finance/calculation";
 import { financeReport } from "../../src/modules/finance/report";
 import { reportHtml } from "../../src/modules/reports/content";
@@ -163,5 +163,19 @@ it("zeigt Eingang und späteren Storno in getrennten Monaten derselben Übersich
     expect(report.cashflow.toFixed(2)).toBe("0.00");
     expect(report.monthly).toHaveLength(12);
     expect(report.monthly.slice(0, 2).map((row) => row.cashflow.toFixed(2))).toEqual(["1000.00", "-1000.00"]);
+  } finally { await user.dispose(); }
+});
+
+it("trägt die Kostenart einmalig nach", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId } = await financeFixture(user.id, user.prefix);
+    const id = crypto.randomUUID();
+    await db.expense.create({ data: { id, propertyId, paidOn: new Date("2000-03-01"), amount: "120", category: "OPERATING", description: "Synthetisch ohne Kostenart" } });
+    await assignOperatingCostType(user.id, { id, operatingCostType: "WATER", operatingCostNote: null });
+    expect((await db.expense.findUniqueOrThrow({ where: { id } })).operatingCostType).toBe("WATER");
+    await expect(assignOperatingCostType(user.id, { id, operatingCostType: "WASTE", operatingCostNote: null }))
+      .rejects.toThrow("Die Kostenart kann nur einmal für aktive Betriebskosten nachgetragen werden.");
+    expect(await db.auditEvent.count({ where: { action: "expense.cost_type_assigned", targetId: id } })).toBe(1);
   } finally { await user.dispose(); }
 });

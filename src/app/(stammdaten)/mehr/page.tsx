@@ -6,7 +6,7 @@ export default async function MorePage() {
   return <>
     <PageTitle title="Mehr" description="Weitere Bereiche, Kontosicherheit und Datenexport." />
     <RecordList empty="" records={[
-      { title: "Dokumente", href: "/dokumente" }, { title: "Berichte", href: "/berichte" },
+      { title: "Nebenkostenabrechnung", href: "/abrechnung" }, { title: "Dokumente", href: "/dokumente" }, { title: "Berichte", href: "/berichte" },
       { title: "Mieter", href: "/mieter" }, { title: "Mietverträge", href: "/mietvertraege" }, { title: "Kontosicherheit", href: "/sicherheit" },
     ]} />
     {session.user.role === "ADMIN" && <a href="/api/verwaltung/export" download className="w-fit text-sm text-primary underline">Vollständigen Datenexport herunterladen</a>}

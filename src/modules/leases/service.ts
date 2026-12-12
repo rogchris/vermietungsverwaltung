@@ -38,6 +38,7 @@ export function leaseDetail(id: string) {
       unit: leaseUnit,
       tenants: { include: { tenant: { select: names } }, orderBy: { tenant: { lastName: "asc" } } },
       terms: { orderBy: { effectiveFrom: "desc" } },
+      occupancy: { orderBy: { effectiveFrom: "desc" } },
     },
   });
 }

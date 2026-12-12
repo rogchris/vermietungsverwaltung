@@ -6,7 +6,9 @@ import { requireAccess } from "@/modules/authentication/access";
 import { propertyDetail } from "@/modules/properties/service";
 import { states } from "@/modules/properties/validation";
 import { displayDate, displayDecimal, propertyTypes, unitStatuses } from "@/modules/stammdaten/presentation";
-import { archivePropertyAction, updatePropertyAction } from "../../actions";
+import { allocationKeyAction, archivePropertyAction, updatePropertyAction } from "../../actions";
+import { allocationKeys, operatingCostTypes } from "@/modules/finance/presentation";
+import { choices } from "@/modules/stammdaten/presentation";
 import { detailId, type DetailProps } from "../../routing";
 
 export default async function PropertyPage({ params, searchParams }: DetailProps) {
@@ -45,6 +47,25 @@ export default async function PropertyPage({ params, searchParams }: DetailProps
         href: `/einheiten/${unit.id}`, title: unit.label, subtitle: displayDecimal(unit.livingArea, "m²"),
         status: unitStatuses[unit.leases.length ? "RENTED" : unit.status],
       }))} empty="Für diese Immobilie sind noch keine Einheiten erfasst." />
+    </Section>
+    <Section title="Nebenkosten">
+      <p className="text-sm text-muted-foreground">Verteilerschlüssel je Kostenart. Ohne Eintrag wird nach Wohnfläche verteilt. Heizkosten kommen aus der Abrechnung des Messdienstes.</p>
+      <ul aria-label="Verteilerschlüssel" className="grid gap-2 text-sm sm:grid-cols-2">
+        {(Object.keys(operatingCostTypes) as (keyof typeof operatingCostTypes)[]).filter((type) => type !== "HEATING").map((type) => {
+          const key = property.allocationKeys.find((row) => row.costType === type)?.key;
+          return <li key={type} className="flex justify-between gap-3 rounded-xl bg-surface px-4 py-3">
+            <span className="min-w-0 break-words">{operatingCostTypes[type]}</span>
+            <span className={key ? "font-semibold" : "text-muted-foreground"}>{key ? allocationKeys[key] : "Wohnfläche (Standard)"}</span>
+          </li>;
+        })}
+      </ul>
+      <div><ActionLink href={`/abrechnung?objekt=${id}`}>Nebenkostenabrechnung</ActionLink></div>
+      {canEdit && <details className="rounded-xl bg-surface p-4"><summary className="cursor-pointer font-medium">Verteilerschlüssel ändern</summary>
+        <div className="mt-4"><MasterForm action={allocationKeyAction.bind(null, id)} fields={[
+          { name: "costType", label: "Kostenart", type: "select", required: true, options: choices(operatingCostTypes).filter((item) => item.value !== "HEATING") },
+          { name: "key", label: "Verteilerschlüssel", type: "select", required: true, options: choices(allocationKeys) },
+        ]} submit="Schlüssel speichern" /></div>
+      </details>}
     </Section>
     {canManage && !editing && <Section title="Archiv">
       <MasterForm key={property.version} action={archivePropertyAction.bind(null, id, !property.archivedAt)} hidden={version}

@@ -39,7 +39,7 @@ it("rendert alle sieben Berichtstypen und speichert PDF-Artefakte zu persistente
     await db.user.update({ where: { id: user.id }, data: { twoFactorEnabled: true } });
     const { propertyId } = await financeFixture(user.id, user.prefix + "<script>");
     const period = new Date("2026-12-01");
-    for (const type of Object.values(ReportType).filter((type) => type !== "BANK_PACKAGE")) {
+    for (const type of Object.values(ReportType).filter((type) => type !== "BANK_PACKAGE" && type !== "SETTLEMENT")) {
       const id = crypto.randomUUID();
       await enqueueReport(user.id, id, propertyId, type, period, 1);
       expect(await processNextReport(async (html) => {

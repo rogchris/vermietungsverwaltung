@@ -243,6 +243,7 @@ test("führt einen Vermietungsfall bis zum archivierten Objekt und Stichtags-PDF
     const expense = page.locator("details[open]").filter({ hasText: "Ausgabe erfassen" });
     await expense.getByLabel("Betrag (EUR)").fill("125,50");
     await expense.getByLabel("Kostenkategorie").selectOption("OPERATING");
+    await expense.getByLabel("Kostenart (nur Betriebskosten)").selectOption("LIGHTING");
     await expense.getByLabel("Beschreibung").fill("Synthetischer Hausstrom");
     await page.getByRole("button", { name: "Ausgabe speichern" }).click();
     await expect(page.getByRole("status")).toHaveText("Änderung gespeichert.");

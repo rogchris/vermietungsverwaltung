@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Prisma } from "../../src/generated/prisma/client";
-import { balance, monthlyRent, receivableStatus } from "../../src/modules/finance/calculation";
-import { paymentInput } from "../../src/modules/finance/validation";
+import { balance, dueAmount, monthlyRent, receivableStatus } from "../../src/modules/finance/calculation";
+import { expenseInput, paymentInput } from "../../src/modules/finance/validation";
 import { financeView, financeViewQuery, receivableTone } from "../../src/modules/finance/presentation";
 const d = (value: string) => new Prisma.Decimal(value);
 const date = (value: string) => new Date(value);
@@ -38,4 +38,19 @@ it("liest den Tab der Finanzübersicht und hängt ihn nur bei Bedarf an", () => 
   for (const value of [undefined, "", "constructor", ["zahlungen"], "ZAHLUNGEN"]) expect(financeView({ ansicht: value })).toBe("forderungen");
   expect(financeViewQuery("?monat=2026-12", "forderungen")).toBe("?monat=2026-12");
   expect(financeViewQuery("?monat=2026-12&zeitraum=jahr", "ausgaben")).toBe("?monat=2026-12&zeitraum=jahr&ansicht=ausgaben");
+});
+
+it("verlangt eine Kostenart für Betriebskosten", () => {
+  const base = { id: crypto.randomUUID(), propertyId: crypto.randomUUID(), unitId: "", paidOn: "2026-03-01", amount: "120", description: "Synthetisch", vendor: "" };
+  expect(expenseInput.safeParse({ ...base, category: "OPERATING" }).success).toBe(false);
+  expect(expenseInput.safeParse({ ...base, category: "OPERATING", operatingCostType: "WATER" }).success).toBe(true);
+  expect(expenseInput.safeParse({ ...base, category: "OPERATING", operatingCostType: "OTHER" }).success).toBe(false);
+  expect(expenseInput.safeParse({ ...base, category: "OPERATING", operatingCostType: "OTHER", operatingCostNote: "Dachrinnenreinigung" }).success).toBe(true);
+  const other = expenseInput.parse({ ...base, category: "MAINTENANCE", operatingCostType: "WATER" });
+  expect(other.operatingCostType).toBeUndefined();
+});
+
+it("rechnet Nachzahlungsbeträge in dueAmount ein", () => {
+  expect(dueAmount({ baseRent: d("0"), operating: d("0"), heating: d("0"), settlementAmount: d("42.10") }).toFixed(2)).toBe("42.10");
+  expect(dueAmount({ baseRent: d("800"), operating: d("100"), heating: d("50") }).toFixed(2)).toBe("950.00");
 });

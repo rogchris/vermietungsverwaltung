@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { requireAccess } from "@/modules/authentication/access";
 import { berlinToday } from "@/modules/stammdaten/calendar";
-import { categories, financeSelection, financeView, financeViewQuery, receivableTone, type FinanceView } from "@/modules/finance/presentation";
+import { categories, operatingCostTypes, financeSelection, financeView, financeViewQuery, receivableTone, type FinanceView } from "@/modules/finance/presentation";
 import { balance, dueAmount, sumAmounts } from "@/modules/finance/calculation";
 import { financeOptions, financeReport } from "@/modules/finance/report";
 import { displayDate, choices } from "@/modules/stammdaten/presentation";
@@ -12,12 +12,16 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { FinanceTotals, PeriodFilter, euro } from "@/components/finance/overview";
 import { FinanceTable, FinanceTabs, amountCell, cell } from "@/components/finance/tabs";
 import type { Search } from "../routing";
-import { allocationAction, correctionAction, expenseAction, generateAction, paymentAction, reverseAction } from "./actions";
+import { allocationAction, correctionAction, costTypeAction, expenseAction, payoutAction, generateAction, paymentAction, reverseAction } from "./actions";
 
 const amount = (name = "amount", label = "Betrag (EUR)", value?: string): Field => ({ name, label, value, required: true, type: "decimal" });
 const reason: Field = { name: "reason", label: "Begründung", maxLength: 500, required: true };
 const moneyDate = (name: string, label: string): Field => ({ name, label, value: berlinToday().toISOString().slice(0, 10), type: "date", required: true });
-const periodLabel = (value: Date) => value.toISOString().slice(0, 7);
+const periodLabel = (value: Date, kind?: string) => (kind === "SETTLEMENT" ? "Nachzahlung NK · " : "") + value.toISOString().slice(0, 7);
+const costTypeFields: Field[] = [
+  { name: "operatingCostType", label: "Kostenart (nur Betriebskosten)", type: "select", options: [{ value: "", label: "Keine Angabe" }, ...choices(operatingCostTypes)] },
+  { name: "operatingCostNote", label: "Bezeichnung bei Sonstige", maxLength: 160 },
+];
 const empty = (message: string) => <p className="text-sm text-muted-foreground">{message}</p>;
 
 export default async function FinancePage({ searchParams }: { searchParams: Search }) {
@@ -54,6 +58,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
           <div className="mt-4"><MasterForm action={expenseAction} hidden={recordHidden("ausgaben")} fields={[
             moneyDate("paidOn", "Ausgabedatum"), amount(),
             { name: "category", label: "Kostenkategorie", required: true, type: "select", options: choices(categories) },
+            ...costTypeFields,
             { name: "unitId", label: "Einheit", type: "select", options: [{ value: "", label: "Gesamtes Objekt" }, ...property.units.map((item) => ({ value: item.id, label: item.label }))] },
             { name: "description", label: "Beschreibung", required: true, maxLength: 500 }, { name: "vendor", label: "Dienstleister", maxLength: 160 },
           ]} submit="Ausgabe speichern" /></div>
@@ -70,7 +75,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
             {report.dues.map((row) => <Fragment key={row.id}>
               <tr>
                 <td className={cell}><Link href={`/mietvertraege/${row.leaseId}`} className="break-words text-primary underline">{row.lease.unit.property.name} · {row.lease.unit.label}</Link></td>
-                <td className={cell + " whitespace-nowrap tabular-nums"}>{periodLabel(row.period)}</td>
+                <td className={cell + " whitespace-nowrap tabular-nums"}>{periodLabel(row.period, row.kind)}</td>
                 <td className={cell}><StatusBadge tone={receivableTone(row.status)}>{row.status}</StatusBadge></td>
                 <td className={amountCell + " font-medium"}>{euro(row.open)}</td>
                 <td className={amountCell}>{euro(dueAmount(row))}</td>
@@ -78,12 +83,13 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
               </tr>
               <tr className="border-b border-border last:border-b-0"><td colSpan={6} className="px-3 pb-3">
                 <details><summary className="cursor-pointer text-sm text-primary">
-                  {canEdit && !row.voidedOn ? "Zusammensetzung, Korrektur und Storno" : "Zusammensetzung"}
-                  <span className="sr-only"> · {row.lease.unit.label} · {periodLabel(row.period)}</span>
+                  {canEdit && !row.voidedOn && row.kind === "RENT" ? "Zusammensetzung, Korrektur und Storno" : "Zusammensetzung"}
+                  <span className="sr-only"> · {row.lease.unit.label} · {periodLabel(row.period, row.kind)}</span>
                 </summary>
                   <div className="mt-3 grid gap-4">
-                    <Details entries={[["Kaltmiete", euro(row.baseRent)], ["Betriebskosten", euro(row.operating)], ["Heizkosten", euro(row.heating)], ["Korrekturgrund", row.voidReason]]} />
-                    {canEdit && !row.voidedOn && <>
+                    {row.kind === "SETTLEMENT" ? <Details entries={[["Nachzahlung aus der Nebenkostenabrechnung", euro(row.settlementAmount)], ["Stornogrund", row.voidReason]]} />
+                      : <Details entries={[["Kaltmiete", euro(row.baseRent)], ["Betriebskosten", euro(row.operating)], ["Heizkosten", euro(row.heating)], ["Korrekturgrund", row.voidReason]]} />}
+                    {canEdit && !row.voidedOn && row.kind === "RENT" && <>
                       <MasterForm action={correctionAction} hidden={{ id: row.id, returnTo }} submit="Ersatzforderung buchen" fields={[
                         amount("baseRent", "Kaltmiete (EUR)", row.baseRent.toFixed(2)), amount("operating", "Betriebskosten (EUR)", row.operating.toFixed(2)),
                         amount("heating", "Heizkosten (EUR)", row.heating.toFixed(2)), reason,
@@ -102,7 +108,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
             {report.arrears.map((row) => <tr key={row.id} className="border-b border-border last:border-b-0">
               <td className={cell}><Link href={`/mietvertraege/${row.leaseId}`} className="break-words text-primary underline">{row.lease.unit.property.name} · {row.lease.unit.label}</Link></td>
               <td className={amountCell + " font-semibold text-danger"}>{euro(row.open)}</td>
-              <td className={cell + " whitespace-nowrap tabular-nums"}>{periodLabel(row.period)}</td>
+              <td className={cell + " whitespace-nowrap tabular-nums"}>{periodLabel(row.period, row.kind)}</td>
               <td className={cell + " whitespace-nowrap tabular-nums"}>{displayDate(row.dueOn)}</td>
             </tr>)}
           </FinanceTable>}
@@ -112,12 +118,15 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
       <p className="text-sm text-muted-foreground">Die Liste zeigt Zahlungen und Stornos im Berichtszeitraum. Guthaben und Zuordnungen zeigen den aktuellen Buchungsstand.</p>
       {!report.payments.length && empty("Keine Zahlungen oder Stornos im gewählten Zeitraum.")}
       {report.payments.map((row) => {
-        const available = row.amount.minus(sumAmounts(row.allocations.filter((item) => !item.voidedOn)));
+        const available = row.amount.minus(sumAmounts(row.allocations.filter((item) => !item.voidedOn))).minus(row.paidOutAmount ?? 0);
+        const credit = row.origin === "SETTLEMENT_CREDIT";
         return <article key={row.id} className="grid gap-3 rounded-xl bg-surface p-4">
           <h3 className="break-words font-semibold">{row.property.name} · {displayDate(row.receivedOn)} · {euro(row.amount)}</h3>
-          <Details entries={[["Verwendungszweck", row.note || null], ["Aktuell nicht zugeordnet", row.voidedOn ? "Storniert" : euro(available)], ["Storno", row.voidedOn ? displayDate(row.voidedOn) + " · " + row.voidReason : null]]} />
+          <Details entries={[["Verwendungszweck", row.note || null], [credit ? "Noch nicht verrechnet" : "Aktuell nicht zugeordnet", row.voidedOn ? "Storniert" : euro(available)],
+            ["Ausgezahlt", row.paidOutOn && row.paidOutAmount ? displayDate(row.paidOutOn) + " · " + euro(row.paidOutAmount) : null],
+            ["Storno", row.voidedOn ? displayDate(row.voidedOn) + " · " + row.voidReason : null]]} />
           {row.allocations.map((item) => <div key={item.id} className="border-t border-border pt-2 text-sm">
-            {periodLabel(item.receivable.period)} · {euro(item.amount)}{item.voidedOn && " · storniert"}
+            {periodLabel(item.receivable.period, item.receivable.kind)} · {euro(item.amount)}{item.voidedOn && " · storniert"}
             {canEdit && !item.voidedOn && <details className="mt-2"><summary className="cursor-pointer text-primary">Zuordnung lösen</summary>
               <MasterForm action={reverseAction.bind(null, "allocation")} fields={[reason]} hidden={{ id: item.id, returnTo }} submit="Zuordnung stornieren" confirmation="Zuordnung lösen?" />
             </details>}
@@ -126,9 +135,11 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
             <div className="mt-3 grid gap-4">
               {property?.id !== row.propertyId ? <ActionLink href={"/finanzen?monat=" + selection.selected + "&objekt=" + row.propertyId + (selection.scope === "jahr" ? "&zeitraum=jahr" : "") + "&ansicht=zahlungen"}>Objekt zum Zuordnen auswählen</ActionLink> :
                 available.gt(0) && options.openDues.length > 0 && <MasterForm action={allocationAction.bind(null, row.id)} hidden={{ id: crypto.randomUUID(), returnTo }} submit="Betrag zuordnen" fields={[
-                  { name: "receivableId", label: "Forderung", required: true, type: "select", options: options.openDues.map((due) => ({ value: due.id, label: due.lease.unit.label + " · " + periodLabel(due.period) + " · " + euro(balance(due, sumAmounts(due.allocations))) })) }, amount(),
+                  { name: "receivableId", label: "Forderung", required: true, type: "select", options: options.openDues.map((due) => ({ value: due.id, label: due.lease.unit.label + " · " + periodLabel(due.period, due.kind) + " · " + euro(balance(due, sumAmounts(due.allocations))) })) }, amount(),
                 ]} />}
-              <MasterForm action={reverseAction.bind(null, "payment")} fields={[reason]} hidden={{ id: row.id, returnTo }} submit="Zahlung stornieren" confirmation="Zahlung samt Zuordnungen stornieren?" />
+              {credit ? available.gt(0) && !row.paidOutOn && <MasterForm action={payoutAction} hidden={{ paymentId: row.id, returnTo }} submit="Guthaben auszahlen"
+                fields={[moneyDate("paidOutOn", "Auszahlungsdatum")]} confirmation={`Restguthaben von ${euro(available)} als ausgezahlt buchen?`} />
+                : <MasterForm action={reverseAction.bind(null, "payment")} fields={[reason]} hidden={{ id: row.id, returnTo }} submit="Zahlung stornieren" confirmation="Zahlung samt Zuordnungen stornieren?" />}
             </div>
           </details>}
         </article>;
@@ -147,10 +158,17 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
               </td>
               <td className={amountCell + (row.voidedOn ? " text-muted-foreground line-through" : "")}>{euro(row.amount)}</td>
               <td className={cell + " whitespace-nowrap tabular-nums"}>{displayDate(row.paidOn)}</td>
-              <td className={cell}>{categories[row.category]}</td>
+              <td className={cell}>{categories[row.category]}
+                {row.category === "OPERATING" && <span className="block text-xs text-muted-foreground">
+                  {row.operatingCostType ? (row.operatingCostType === "OTHER" && row.operatingCostNote) || operatingCostTypes[row.operatingCostType] : "Kostenart fehlt"}
+                </span>}
+              </td>
               <td className={cell}>{row.property.name}{row.unit && " · " + row.unit.label}</td>
             </tr>
             {canEdit && !row.voidedOn && <tr className="border-b border-border last:border-b-0"><td colSpan={5} className="px-3 pb-3">
+              {row.category === "OPERATING" && !row.operatingCostType && <details className="mb-2"><summary className="cursor-pointer text-sm text-primary">Kostenart nachtragen<span className="sr-only"> · {row.description}</span></summary>
+                <MasterForm action={costTypeAction} fields={costTypeFields.map((field) => ({ ...field, required: field.name === "operatingCostType" }))} hidden={{ id: row.id, returnTo }} submit="Kostenart speichern" />
+              </details>}
               <details><summary className="cursor-pointer text-sm text-primary">Ausgabe stornieren<span className="sr-only"> · {row.description}</span></summary>
                 <MasterForm action={reverseAction.bind(null, "expense")} fields={[reason]} hidden={{ id: row.id, returnTo }} submit="Ausgabe stornieren" confirmation="Ausgabe stornieren?" />
               </details>
