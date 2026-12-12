@@ -34,3 +34,7 @@ Settlement, SettlementStatement und SettlementLine halten eine festgeschriebene 
 ## Bankabgleich
 
 Die additive Migration `20261212000200_bank_import` ergänzt den optionalen, eindeutigen `Payment.bankImportKey`. Für CSV-Zahlungen enthält er den SHA-256-Hash der stabilen Umsatz-ID. Bestehende und manuelle Zahlungen behalten `NULL`. Der Schlüssel bleibt bei einem Storno erhalten.
+
+## Reparaturarchiv
+
+Die additive Migration `20261212000300_unit_repairs` speichert erledigte Reparaturen in `Repair` mit Ausführungsdatum, Beschreibung und Dienstleister. Eine optional verknüpfte Instandhaltungsausgabe gehört zur gleichen Einheit und kann einer Reparatur zugeordnet werden. Ihre Belege verbleiben in der Dokumentenverwaltung und erscheinen im Archiv. Bestehende Instandhaltungsausgaben je Einheit sind dort ebenfalls sichtbar. Der fachliche Export enthält die Reparaturdatensätze.

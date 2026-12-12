@@ -8,8 +8,9 @@ import { currentSession } from "@/modules/authentication/access";
 import { allowsAccess } from "@/modules/authentication/policy";
 import { propertyInput } from "@/modules/properties/validation";
 import { saveProperty, setPropertyArchived } from "@/modules/properties/service";
-import { unitInput } from "@/modules/rental-units/validation";
+import { repairInput, unitInput } from "@/modules/rental-units/validation";
 import { saveUnit, setUnitArchived } from "@/modules/rental-units/service";
+import { saveRepair } from "@/modules/rental-units/repairs";
 import { tenantInput } from "@/modules/tenants/validation";
 import { anonymizeArchivedTenant, saveTenant, setTenantArchived } from "@/modules/tenants/service";
 import { addRentCondition, createLease, updateLease } from "@/modules/leases/service";
@@ -96,6 +97,20 @@ export async function archiveUnitAction(id: string, archived: boolean, _: FormSt
   return submit(version, form, async (actor, data) => {
     await setUnitArchived(actor, target(id), data.version, archived);
     return `/einheiten/${id}?meldung=${archived ? "archiviert" : "aktiviert"}`;
+  });
+}
+
+export async function createRepairAction(unitId: string, _: FormState, form: FormData) {
+  return submit(repairInput.extend(request.shape), form, async (actor, { requestId, ...data }) => {
+    await saveRepair(actor, target(unitId), requestId, data);
+    return `/einheiten/${unitId}?meldung=gespeichert#reparaturarchiv`;
+  });
+}
+
+export async function updateRepairAction(unitId: string, id: string, _: FormState, form: FormData) {
+  return submit(repairInput.extend(version.shape), form, async (actor, { version, ...data }) => {
+    await saveRepair(actor, target(unitId), target(id), data, version);
+    return `/einheiten/${unitId}?meldung=gespeichert#reparaturarchiv`;
   });
 }
 

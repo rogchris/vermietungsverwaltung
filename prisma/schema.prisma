@@ -195,8 +195,23 @@ model RentalUnit {
   leases        Lease[]
   documents     Document[]
   expenses      Expense[]
+  repairs       Repair[]
 
   @@unique([propertyId, label])
+}
+
+model Repair {
+  id          String     @id
+  unitId      String
+  unit        RentalUnit @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  completedOn DateTime   @db.Date
+  description String
+  vendor      String     @default("")
+  expenseId   String?    @unique
+  expense     Expense?   @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  version     Int        @default(0)
+
+  @@index([unitId, completedOn, id])
 }
 
 model Tenant {
@@ -364,6 +379,7 @@ model Expense {
   operatingCostNote String?
 
   documents Document[]
+  repair    Repair?
 
   @@index([propertyId, paidOn])
   @@index([paidOn])

@@ -5,10 +5,11 @@ import { bankFixture } from "../support/bank-fixture";
 import { expect, test, type Page } from "@playwright/test";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
+import { storeDocument } from "../../src/modules/documents/service";
 import { getDb } from "../../src/lib/db";
 import { berlinToday } from "../../src/modules/stammdaten/calendar";
-import { generateReceivables, recordPayment } from "../../src/modules/finance/service";
-import { paymentInput } from "../../src/modules/finance/validation";
+import { generateReceivables, recordExpense, recordPayment } from "../../src/modules/finance/service";
+import { expenseInput, paymentInput } from "../../src/modules/finance/validation";
 import { processNextReport } from "../../src/modules/reports/jobs";
 import { renderPdf } from "../../src/modules/reports/pdf";
 import { masterDataFixture } from "../support/master-data-fixture";
@@ -333,5 +334,56 @@ test("gleicht eine CSV für mehrere Immobilien ab und blockiert den Wiederimport
     await expect(table.getByRole("row").filter({ hasText: user.prefix + " Haus B" }).getByText("200,00 €", { exact: true })).toBeVisible();
     await page.goto(paymentsUrl);
     await expect(page.getByText("Bankabgleich", { exact: true })).toHaveCount(0);
+  } finally { await user.dispose(); }
+});
+
+test("führt das Reparaturarchiv je Einheit mit Ausgaben und Belegen", async ({ page }) => {
+  test.setTimeout(60_000);
+  const user = await masterDataFixture(true);
+  try {
+    const { propertyId, unitId } = await financeFixture(user.id, user.prefix);
+    const other = await financeFixture(user.id, user.prefix + " separat");
+    const expense = { paidOn: "2025-12-05", amount: "85", category: "MAINTENANCE", vendor: "Synthetischer Betrieb" };
+    const expenseId = crypto.randomUUID();
+    await recordExpense(user.id, expenseInput.parse({ ...expense, propertyId, unitId, id: expenseId, description: "Rechnung Dichtung" }));
+    await recordExpense(user.id, expenseInput.parse({ ...expense, propertyId: other.propertyId, unitId: other.unitId,
+      id: crypto.randomUUID(), description: "Fremde Instandhaltung" }));
+    const pdf = await PDFDocument.create();
+    pdf.addPage();
+    const upload = new FormData();
+    upload.set("propertyId", propertyId);
+    upload.set("expenseId", expenseId);
+    upload.set("type", "INVOICE");
+    upload.set("description", "");
+    upload.set("file", new File([Buffer.from(await pdf.save())], "dichtung.pdf", { type: "application/pdf" }));
+    const documentId = await storeDocument(user.id, upload);
+
+    await authenticate(page, user);
+    const href = "/einheiten/" + unitId;
+    await page.goto(href);
+    const archive = page.locator("#reparaturarchiv");
+    await expect(archive.getByText("Rechnung Dichtung", { exact: true })).toBeVisible();
+    await expect(archive.getByText("Fremde Instandhaltung")).toHaveCount(0);
+    await archive.getByText("Reparatur erfassen", { exact: true }).click();
+    await archive.getByLabel("Ausgeführt am").fill("2025-12-03");
+    await archive.getByLabel("Beschreibung der Reparatur").fill("Dichtung getauscht");
+    await archive.getByLabel("Verknüpfte Instandhaltungsausgabe").selectOption(expenseId);
+    await archive.getByRole("button", { name: "Reparatur speichern" }).click();
+
+    await expect(archive.getByRole("paragraph").filter({ hasText: /^Dichtung getauscht$/ })).toBeVisible();
+    await expect(archive.getByText("Ausgeführt am 03.12.2025")).toBeVisible();
+    await expect(archive.getByRole("link", { name: "dichtung.pdf" })).toHaveAttribute("href", "/api/dokumente/" + documentId);
+    await expect(archive.getByRole("heading", { name: "Weitere Instandhaltungsausgaben" })).toHaveCount(0);
+    await archive.getByText("Reparatur bearbeiten", { exact: true }).click();
+    const edit = archive.locator("article");
+    await edit.getByLabel("Beschreibung der Reparatur").fill("Dichtung und Ventil getauscht");
+    await edit.getByRole("button", { name: "Änderungen speichern" }).click();
+    await expect(archive.getByRole("paragraph").filter({ hasText: /^Dichtung und Ventil getauscht$/ })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+
+    await db.user.update({ where: { id: user.id }, data: { role: "VIEWER" } });
+    await page.goto(href);
+    await expect(archive.getByRole("paragraph").filter({ hasText: /^Dichtung und Ventil getauscht$/ })).toBeVisible();
+    await expect(archive.getByText("Reparatur erfassen", { exact: true })).toHaveCount(0);
   } finally { await user.dispose(); }
 });

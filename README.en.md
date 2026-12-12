@@ -6,6 +6,7 @@ Vermietungsverwaltung is a German-language web app for managing rental contracts
 
 ## What it does
 
+- Shows completed repairs and maintenance expenses with linked receipts in each unit’s repair archive.
 - Shows key figures and open tasks on the dashboard. A getting-started checklist guides new users through the setup.
 - Reconciles EUR bank credits against open receivables using a CSV preview and manual confirmation. [Bank reconciliation](docs/FINANCE.md#bankabgleich-per-csv)
 - Records properties, units and tenants, and keeps a history of lease terms.

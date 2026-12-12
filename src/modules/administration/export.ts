@@ -48,6 +48,7 @@ export async function exportSnapshot() {
     loanExtraPayments: await tx.loanExtraPayment.findMany(),
     rentGenerationRuns: await tx.rentGenerationRun.findMany(),
     expenses: await tx.expense.findMany(),
+    repairs: await tx.repair.findMany(),
     documents: (await tx.document.findMany()).map((row) => ({ ...row, archivePath: "dokumente/" + row.id })),
     bankSnapshots: await tx.bankSnapshot.findMany(),
     reports: (await tx.reportJob.findMany()).map((row) => ({ ...row, archivePath: row.status === "READY" ? "berichte/" + artifactName(row.id, row.attempts) : null })),
