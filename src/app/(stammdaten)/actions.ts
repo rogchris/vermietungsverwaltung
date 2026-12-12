@@ -17,6 +17,8 @@ import { conditionInput, leaseDetails, leaseInput } from "@/modules/leases/valid
 import type { FormState } from "@/modules/stammdaten/form-state";
 import { MasterDataError } from "@/modules/stammdaten/mutations";
 import { idSchema, versionSchema } from "@/modules/stammdaten/validation";
+import { occupancyInput, settingKeyInput } from "@/modules/settlement/validation";
+import { setAllocationKey, setOccupancy } from "@/modules/settlement/service";
 
 const request = z.object({ requestId: idSchema });
 const version = z.object({ version: versionSchema });
@@ -145,3 +147,18 @@ export async function anonymizeTenantAction(id: string, _: FormState, form: Form
     return `/mieter/${id}?meldung=anonymisiert`;
   });
 }
+
+export async function occupancyAction(id: string, _: FormState, form: FormData) {
+  return submit(occupancyInput.omit({ leaseId: true }), form, async (actor, data) => {
+    await setOccupancy(actor, { ...data, leaseId: target(id) });
+    return `/mietvertraege/${id}?meldung=gespeichert`;
+  });
+}
+
+export async function allocationKeyAction(id: string, _: FormState, form: FormData) {
+  return submit(settingKeyInput.omit({ propertyId: true }), form, async (actor, data) => {
+    await setAllocationKey(actor, { ...data, propertyId: target(id) });
+    return `/immobilien/${id}?meldung=gespeichert`;
+  });
+}
+

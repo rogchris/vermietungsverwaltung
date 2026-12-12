@@ -8,7 +8,7 @@ import { leaseDetail } from "@/modules/leases/service";
 import { totalRent } from "@/modules/leases/rent";
 import { berlinToday } from "@/modules/stammdaten/calendar";
 import { chargeModes, displayDate, displayDecimal, displayPeriod, leaseStatus, rentModels } from "@/modules/stammdaten/presentation";
-import { addConditionAction, updateLeaseAction } from "../../actions";
+import { addConditionAction, occupancyAction, updateLeaseAction } from "../../actions";
 import { detailId, type DetailProps } from "../../routing";
 
 export default async function LeasePage({ params, searchParams }: DetailProps) {
@@ -24,6 +24,7 @@ export default async function LeasePage({ params, searchParams }: DetailProps) {
   const current = lease.startsOn <= today && (!lease.endsOn || lease.endsOn >= today)
     ? lease.terms.find((term) => term.effectiveFrom <= today) : undefined;
   const version = { version: String(lease.version) };
+  const displayIso = (value: Date) => value.toISOString().slice(0, 10);
 
   return <>
     <PageTitle title="Mietvertrag" description={`${lease.unit.property.name} · ${lease.unit.label} · ${leaseStatus(lease.startsOn, lease.endsOn, today)}`}
@@ -65,6 +66,20 @@ export default async function LeasePage({ params, searchParams }: DetailProps) {
           ]} />
         </li>)}
       </ol> : <p className="text-sm text-muted-foreground">Für diesen Vertrag sind keine Mietkonditionen hinterlegt.</p>}
+    </Section>
+    <Section title="Personen im Haushalt">
+      <p className="text-sm text-muted-foreground">Grundlage für Betriebskosten, die nach Personen verteilt werden.</p>
+      {lease.occupancy.length ? <ul aria-label="Personenzahl im Zeitverlauf" className="grid gap-2 text-sm">
+        {lease.occupancy.map((row) => <li key={row.id} className="flex justify-between gap-3 rounded-xl bg-surface px-4 py-3">
+          <span>Gültig ab {displayDate(row.effectiveFrom)}</span><strong className="tabular-nums">{row.persons} {row.persons === 1 ? "Person" : "Personen"}</strong>
+        </li>)}
+      </ul> : <p className="text-sm text-muted-foreground">Noch keine Personenzahl erfasst.</p>}
+      {canEdit && <details className="rounded-xl bg-surface p-4"><summary className="cursor-pointer font-medium">Personenzahl erfassen</summary>
+        <div className="mt-4"><MasterForm action={occupancyAction.bind(null, id)} fields={[
+          { name: "effectiveFrom", label: "Gültig ab", type: "date", required: true, value: displayIso(lease.startsOn > today ? lease.startsOn : today) },
+          { name: "persons", label: "Anzahl Personen", type: "integer", required: true },
+        ]} submit="Personenzahl speichern" /></div>
+      </details>}
     </Section>
   </>;
 }
