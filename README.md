@@ -2,7 +2,11 @@
 
 [English](README.en.md)
 
-Mit der Vermietungsverwaltung kann ich Mietverträge, monatliche Forderungen, Zahlungen und die dazugehörigen Dokumente an einer Stelle verwalten. In der Demo habe ich eine Monatsmiete von 900 € und eine Teilzahlung von 600 € eingetragen. Im PDF-Bericht sieht man dann, dass noch 300 € offen sind. [Demo-Ablauf](docs/DEMO.md)
+Mit der Vermietungsverwaltung kann ich Mietverträge, monatliche Forderungen, Zahlungen und die dazugehörigen Dokumente an einer Stelle verwalten. In der Demo habe ich eine Monatsmiete von 900 € und eine Teilzahlung von 600 € eingetragen. Im PDF-Bericht sieht man dann, dass noch 300 € offen sind.
+
+**[Demo mit fiktiven Daten lokal ausprobieren](docs/DEMO.md)**
+
+Die Anleitung führt von der ersten Monatsforderung über die Teilzahlung bis zum PDF-Bericht. Für den lokalen Start brauchst du Node.js, npm und PostgreSQL.
 
 ## Funktionen
 
