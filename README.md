@@ -1,39 +1,41 @@
+[Deutsche Version](README.de.md)
+
 # Vermietungsverwaltung
 
-[English](README.en.md)
+Vermietungsverwaltung is a web app for managing rental contracts, monthly charges, payments and related documents. **The application interface is in German.** The [synthetic demo](docs/DEMO.md) follows a €900 monthly charge, a €600 payment and the €300 balance through to a PDF report.
 
-Mit der Vermietungsverwaltung kann ich Mietverträge, monatliche Forderungen, Zahlungen und die dazugehörigen Dokumente an einer Stelle verwalten. In der Demo habe ich eine Monatsmiete von 900 € und eine Teilzahlung von 600 € eingetragen. Im PDF-Bericht sieht man dann, dass noch 300 € offen sind.
+**[Run the demo locally with synthetic data](docs/DEMO.md)**
 
-**[Demo mit fiktiven Daten lokal ausprobieren](docs/DEMO.md)**
+The guide walks through the first charge, partial payment and PDF report. To run it locally, you need Node.js, npm and PostgreSQL.
 
-Die Anleitung führt von der ersten Monatsforderung über die Teilzahlung bis zum PDF-Bericht. Für den lokalen Start brauchst du Node.js, npm und PostgreSQL.
+## What it does
 
-## Funktionen
+- Shows completed repairs and maintenance expenses with linked receipts in each unit’s repair archive.
+- Shows key figures and open tasks on the dashboard. A getting-started checklist guides new users through the setup.
+- Reconciles EUR bank credits against open receivables using a CSV preview and manual confirmation. [Bank reconciliation](docs/FINANCE.md#bankabgleich-per-csv)
+- Records properties, units and tenants, and keeps a history of lease terms.
+- Generates monthly charges from the active lease terms and records partial payments and expenses. [Finance rules](docs/FINANCE.md)
+- Prepares the annual service charge statement per lease: cost types under the German BetrKV, allocation keys per property, heating costs taken from the metering service, a locked final version that books the balance due or credit, and a PDF. The review shows prior-year costs, missing linked receipts and differences against metering service figures. Consumption billing from meter readings is not included. [Finance rules](docs/FINANCE.md#nebenkostenabrechnung)
+- Stores uploads in private storage and runs PDF report jobs in a separate worker.
+- Calculates acquisition scenarios and assembles a package for a lender. [Acquisition](docs/ACQUISITION.md) · [Lender package](docs/BANK_PACKAGE.md)
 
-- Zeigt im Dashboard Kennzahlen und offene Aufgaben. Neue Nutzer führt eine Checkliste „Erste Schritte“ durch die Einrichtung.
-- Verwaltet Immobilien, Einheiten und Mietvertragsparteien und hält frühere Mietkonditionen fest.
-- Erzeugt Monatsforderungen aus den gültigen Mietkonditionen und erfasst Teilzahlungen und Ausgaben. [Finanzregeln](docs/FINANCE.md)
-- Erstellt die jährliche Nebenkostenabrechnung je Mietverhältnis: Kostenarten nach BetrKV, Verteilerschlüssel je Objekt, Heizkosten laut Messdienst, Festschreiben mit Buchung von Nachzahlung oder Guthaben und PDF. Verbrauchsabrechnung aus Zählerständen ist nicht enthalten. [Finanzregeln](docs/FINANCE.md#nebenkostenabrechnung)
-- Legt hochgeladene Dokumente im privaten Dateispeicher ab. Ein separater Worker verarbeitet PDF-Berichtsaufträge.
-- Berechnet Ankaufsszenarien und stellt eine Bankmappe zusammen. [Ankauf](docs/ACQUISITION.md) · [Bankmappe](docs/BANK_PACKAGE.md)
+Next.js and TypeScript handle the UI and server-side actions. Prisma and PostgreSQL store business records and report jobs. [Architecture](docs/ARCHITECTURE.md) · [Database](docs/DATABASE.md)
 
-Next.js und TypeScript bilden die Oberfläche und die serverseitigen Aktionen. Prisma und PostgreSQL speichern Fachdaten und Berichtsaufträge. [Architektur](docs/ARCHITECTURE.md) · [Datenbank](docs/DATABASE.md)
+## Run locally
 
-## Lokal starten
+Use the Node.js version in `.node-version`, npm 11 and PostgreSQL 17. Docker Compose can start the local database.
 
-Benötigt werden die Node.js-Version aus `.node-version`, npm 11 und PostgreSQL 17. Docker Compose kann die lokale Datenbank starten.
+1. Copy `.env.example` to `.env`. Set your own database password, the matching `DATABASE_URL` and a separate random `BETTER_AUTH_SECRET` of at least 32 characters. URL-encode special characters in the database password.
+2. Run `docker compose up -d --wait postgres` or use a separate local PostgreSQL database.
+3. Run `npm ci`, `npm run db:generate` and `npm run db:deploy`.
+4. Run `npm run admin:create` and enter local test credentials.
+5. Run `npm run dev -- --hostname 127.0.0.1`. Sign in at [localhost:3000](http://localhost:3000) and set up two-factor authentication.
+6. Run `npm run worker` in a second terminal to process reports. See the [test guide](docs/TESTING.md) and [deployment guide](docs/DEPLOYMENT.md) for Chromium and PDF export requirements.
 
-1. `.env.example` nach `.env` kopieren. Ein eigenes Datenbankpasswort, die passende `DATABASE_URL` und ein separates zufälliges `BETTER_AUTH_SECRET` mit mindestens 32 Zeichen setzen. Sonderzeichen im Datenbankpasswort für die URL kodieren.
-2. `docker compose up -d --wait postgres` ausführen oder eine separate lokale PostgreSQL-Datenbank verwenden.
-3. `npm ci`, `npm run db:generate` und `npm run db:deploy` ausführen.
-4. Mit `npm run admin:create` ein lokales Testkonto anlegen.
-5. `npm run dev -- --hostname 127.0.0.1` starten. Unter [localhost:3000](http://localhost:3000) anmelden und den zweiten Faktor einrichten.
-6. Für PDF-Berichte in einem zweiten Terminal `npm run worker` starten. Die Voraussetzungen für Chromium und PDF-Exporte beschreiben die Anleitungen. [Tests](docs/TESTING.md) · [Deployment](docs/DEPLOYMENT.md)
+## Tests and deployment
 
-## Tests und Betrieb
+After generating the Prisma client, run `npm run lint`, `npm run typecheck` and `npm test`. Integration and browser tests use a separate test database and synthetic data. [Test guide](docs/TESTING.md)
 
-Nach der Prisma-Generierung `npm run lint`, `npm run typecheck` und `npm test` ausführen. Integrations- und Browsertests verwenden eine separate Testdatenbank und synthetische Daten. [Testanleitung](docs/TESTING.md)
+Use synthetic records and documents for demos. The app requires a session with two-factor authentication. Before handling real tenant data, review access controls, HTTPS, credentials and upload scanning, and verify that backups can be restored in the intended environment. [Security](docs/SECURITY.md) · [Deployment](docs/DEPLOYMENT.md) · [Backup and restore](docs/BACKUP_RESTORE.md)
 
-Für Demos synthetische Daten und Dokumente verwenden. Der Zugang erfordert eine Sitzung mit eingerichtetem zweiten Faktor. Vor dem Einsatz mit echten Mieterdaten Zugriffsschutz, HTTPS, Zugangsdaten und Upload-Prüfung prüfen und die Wiederherstellung aus einem Backup in der vorgesehenen Umgebung testen. [Sicherheit](docs/SECURITY.md) · [Deployment](docs/DEPLOYMENT.md) · [Backup und Wiederherstellung](docs/BACKUP_RESTORE.md)
-
-Das Repository enthält keine Projektlizenz.
+This repository does not include a project license.

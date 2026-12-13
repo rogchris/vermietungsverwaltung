@@ -3,6 +3,7 @@ import { unitFields } from "@/components/stammdaten/fields";
 import { MasterForm } from "@/components/stammdaten/form";
 import { ActionLink, Details, Notice, PageTitle, RecordList, Section } from "@/components/stammdaten/views";
 import { requireAccess } from "@/modules/authentication/access";
+import { RepairArchive } from "./repair-archive";
 import { unitDetail } from "@/modules/rental-units/service";
 import { berlinToday } from "@/modules/stammdaten/calendar";
 import { displayDecimal, displayPeriod, leaseStatus, unitStatuses, unitUses } from "@/modules/stammdaten/presentation";
@@ -44,6 +45,7 @@ export default async function UnitPage({ params, searchParams }: DetailProps) {
         subtitle: displayPeriod(lease.startsOn, lease.endsOn), status: leaseStatus(lease.startsOn, lease.endsOn, today),
       }))} empty="Für diese Einheit sind noch keine Mietverträge erfasst." />
     </Section>
+    <RepairArchive unitId={id} propertyId={unit.propertyId} canEdit={canEdit} />
     {canManage && !editing && <Section title="Archiv">
       <MasterForm key={unit.version} action={archiveUnitAction.bind(null, id, unit.status !== "ARCHIVED")} hidden={version}
         submit={unit.status === "ARCHIVED" ? "Einheit reaktivieren" : "Einheit archivieren"}

@@ -5,6 +5,7 @@ import { addRentCondition } from "../../src/modules/leases/service";
 import { conditionInput } from "../../src/modules/leases/validation";
 import { assignOperatingCostType, assignPayment, correctReceivable, generateReceivables, recordExpense, recordPayment, reverseEntry } from "../../src/modules/finance/service";
 import { balance, periodBounds, sumAmounts } from "../../src/modules/finance/calculation";
+import { bankImportKey } from "../../src/modules/finance/bank-import";
 import { financeReport } from "../../src/modules/finance/report";
 import { reportHtml } from "../../src/modules/reports/content";
 import { dashboardData } from "../../src/modules/dashboard/service";
@@ -177,5 +178,35 @@ it("trägt die Kostenart einmalig nach", async () => {
     await expect(assignOperatingCostType(user.id, { id, operatingCostType: "WASTE", operatingCostNote: null }))
       .rejects.toThrow("Die Kostenart kann nur einmal für aktive Betriebskosten nachgetragen werden.");
     expect(await db.auditEvent.count({ where: { action: "expense.cost_type_assigned", targetId: id } })).toBe(1);
+  } finally { await user.dispose(); }
+});
+
+it("bucht denselben Bankumsatz einmal und erhält den Importvermerk nach einem Storno", async () => {
+  const user = await masterDataFixture();
+  try {
+    const today = berlinToday();
+    const { propertyId, leaseId } = await financeFixture(user.id, user.prefix, "2000-01-01");
+    await generateReceivables(user.id, today, propertyId);
+    const due = await db.rentReceivable.findFirstOrThrow({ where: { leaseId } });
+    const bankImportKeyValue = bankImportKey(crypto.randomUUID());
+    const entry = {
+      propertyId, receivedOn: today.toISOString().slice(0, 10), amount: "600.00", note: "Synthetische Miete",
+      allocations: [{ receivableId: due.id, amount: "600.00" }],
+    };
+    const book = (allocations = entry.allocations) => recordPayment(user.id, {
+      ...paymentInput.parse({ ...entry, allocations, id: crypto.randomUUID() }), bankImportKey: bankImportKeyValue,
+    });
+
+    await expect(book([{ receivableId: due.id, amount: "601.00" }])).rejects.toThrow("Zahlungsbetrag");
+    expect(await db.payment.findUnique({ where: { bankImportKey: bankImportKeyValue } })).toBeNull();
+
+    const results = await Promise.allSettled([book(), book()]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    const payment = await db.payment.findUniqueOrThrow({ where: { bankImportKey: bankImportKeyValue }, include: { allocations: true } });
+    expect(payment.allocations).toHaveLength(1);
+    expect(balance(due, sumAmounts(payment.allocations)).toFixed(2)).toBe("300.00");
+
+    await reverseEntry(user.id, "payment", payment.id, "Synthetischer Storno");
+    await expect(book()).rejects.toThrow("bereits verarbeitet");
   } finally { await user.dispose(); }
 });

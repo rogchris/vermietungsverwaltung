@@ -1,4 +1,6 @@
 import { afterAll, expect, it } from "vitest";
+import { PDFDocument } from "pdf-lib";
+import { storeDocument } from "../../src/modules/documents/service";
 import { getDb } from "../../src/lib/db";
 import { Prisma } from "../../src/generated/prisma/client";
 import { finalizeSettlement, setAllocationKey, setHeatingCharge, setOccupancy, voidSettlement } from "../../src/modules/settlement/service";
@@ -6,7 +8,7 @@ import { financeReport } from "../../src/modules/finance/report";
 import { enqueueReport } from "../../src/modules/reports/jobs";
 import { reportHtml } from "../../src/modules/reports/content";
 import { berlinToday } from "../../src/modules/stammdaten/calendar";
-import { loadDraftInput, settlementProperties } from "../../src/modules/settlement/loader";
+import { loadDraftInput, loadSettlementReview, settlementProperties } from "../../src/modules/settlement/loader";
 import { heatingInput } from "../../src/modules/settlement/validation";
 import { assignPayment, correctReceivable, generateReceivables, payOutCredit, recordExpense, recordPayment, reverseEntry, runFinanceWrite } from "../../src/modules/finance/service";
 import { correctionInput, expenseInput, paymentInput } from "../../src/modules/finance/validation";
@@ -58,6 +60,41 @@ it("lädt Vorauszahlungen, Ausgaben und Heizkosten eines Jahres", async () => {
     expect(input.heating[leaseId].toFixed(2)).toBe("410.00");
     expect(input.leases[0].parties).toEqual(["Test Person"]);
     expect(input.units.map((unit) => unit.livingArea.toFixed(2))).toEqual(["85.00"]);
+  } finally { await user.dispose(); }
+});
+
+it("vergleicht Kostenarten mit dem Vorjahr und meldet nur fehlende direkt verknüpfte Belege", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId } = await financeFixture(user.id, user.prefix, "2000-01-01");
+    const documented = water(propertyId, "2000-02-01", "30");
+    const missing = water(propertyId, "2000-06-01", "120");
+    const voided = water(propertyId, "2000-06-02", "900");
+    await recordExpense(user.id, water(propertyId, "1999-12-31", "100"));
+    await recordExpense(user.id, { ...water(propertyId, "1999-06-01", "70"), operatingCostType: "WASTE" });
+    await recordExpense(user.id, documented);
+    await recordExpense(user.id, missing);
+    await recordExpense(user.id, voided);
+    await reverseEntry(user.id, "expense", voided.id, "Synthetischer Storno");
+    const pdf = await PDFDocument.create();
+    pdf.addPage();
+    const form = new FormData();
+    form.set("propertyId", propertyId);
+    form.set("expenseId", documented.id);
+    form.set("type", "INVOICE");
+    form.set("description", "");
+    form.set("file", new File([Buffer.from(await pdf.save())], "synthetisch.pdf", { type: "application/pdf" }));
+    await storeDocument(user.id, form);
+
+    const review = await loadSettlementReview(propertyId, 2000);
+    expect(review.hasPrior).toBe(true);
+    expect(review.costs.map(({ current, previous, difference }) => [current?.toFixed(2), previous?.toFixed(2), difference?.toFixed(2)])).toEqual([
+      ["150.00", "100.00", "50.00"], [undefined, "70.00", "-70.00"],
+    ]);
+    expect(review.missingDocuments.map(({ id }) => id)).toEqual([missing.id]);
+    const noBaseline = await loadSettlementReview(propertyId, 1999);
+    expect(noBaseline.hasPrior).toBe(false);
+    expect(noBaseline.costs.every(({ difference }) => difference === null)).toBe(true);
   } finally { await user.dispose(); }
 });
 

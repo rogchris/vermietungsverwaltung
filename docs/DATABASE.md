@@ -30,3 +30,11 @@ Die Migration 20261212000100 erweitert das Schema additiv. Expense erhält die K
 
 Settlement, SettlementStatement und SettlementLine halten eine festgeschriebene Abrechnung als Snapshot. Ein partieller Unique-Index erlaubt höchstens eine nicht stornierte Abrechnung je Objekt und Jahr. RentReceivable erhält die Art `SETTLEMENT` mit `settlementAmount`, Payment die Herkunft `SETTLEMENT_CREDIT` sowie `paidOutOn` und `paidOutAmount`. ReportJob verweist für Abrechnungs-PDFs auf das zugehörige SettlementStatement. Alle Referenzen verwenden `Restrict`.
 
+
+## Bankabgleich
+
+Die additive Migration `20261212000200_bank_import` ergänzt den optionalen, eindeutigen `Payment.bankImportKey`. Für CSV-Zahlungen enthält er den SHA-256-Hash der stabilen Umsatz-ID. Bestehende und manuelle Zahlungen behalten `NULL`. Der Schlüssel bleibt bei einem Storno erhalten.
+
+## Reparaturarchiv
+
+Die additive Migration `20261212000300_unit_repairs` speichert erledigte Reparaturen in `Repair` mit Ausführungsdatum, Beschreibung und Dienstleister. Eine optional verknüpfte Instandhaltungsausgabe gehört zur gleichen Einheit und kann einer Reparatur zugeordnet werden. Ihre Belege verbleiben in der Dokumentenverwaltung und erscheinen im Archiv. Bestehende Instandhaltungsausgaben je Einheit sind dort ebenfalls sichtbar. Der fachliche Export enthält die Reparaturdatensätze.

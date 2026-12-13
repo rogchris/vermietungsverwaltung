@@ -58,14 +58,22 @@ export async function financeReport(period: Date, months: number, propertyId: st
     dues: dues.filter((row) => row.period >= start), arrears, payments, expenses };
 }
 
+export async function openFinanceDues(propertyId?: string) {
+  const dues = await getDb().rentReceivable.findMany({
+    where: { voidedOn: null, lease: propertyId ? { unit: { propertyId } } : undefined },
+    include: {
+      lease: { select: { unit: { include: { property: { select: { name: true } } } } } },
+      allocations: { where: { voidedOn: null }, select: { amount: true } },
+    },
+    orderBy: { period: "desc" },
+  });
+  return dues.map((row) => ({ ...row, available: balance(row, sumAmounts(row.allocations)) })).filter((row) => row.available.gt(0));
+}
+
 export async function financeOptions(propertyId: string | null) {
-  const db = getDb();
-  const [properties, dues] = await Promise.all([
-    db.property.findMany({ select: { id: true, name: true, units: { select: { id: true, label: true } } }, orderBy: { name: "asc" } }),
-    propertyId ? db.rentReceivable.findMany({
-      where: { voidedOn: null, lease: { unit: { propertyId } } },
-      include: { lease: { select: { unit } }, allocations: { where: { voidedOn: null }, select: { amount: true } } }, orderBy: { period: "desc" },
-    }) : [],
+  const [properties, openDues] = await Promise.all([
+    getDb().property.findMany({ select: { id: true, name: true, units: { select: { id: true, label: true } } }, orderBy: { name: "asc" } }),
+    propertyId ? openFinanceDues(propertyId) : [],
   ]);
-  return { properties, openDues: dues.map((row) => ({ ...row, available: balance(row, sumAmounts(row.allocations)) })).filter((row) => row.available.gt(0)) };
+  return { properties, openDues };
 }

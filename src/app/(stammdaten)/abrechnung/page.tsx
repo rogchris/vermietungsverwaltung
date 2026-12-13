@@ -3,7 +3,7 @@ import { berlinToday } from "@/modules/stammdaten/calendar";
 import { displayDate } from "@/modules/stammdaten/presentation";
 import { idSchema } from "@/modules/stammdaten/validation";
 import { settlementDeadline, settlementDraft } from "@/modules/settlement/calculation";
-import { loadDraftInput, openAdvances, settlementHistory, settlementProperties } from "@/modules/settlement/loader";
+import { loadDraftInput, loadSettlementReview, openAdvances, settlementHistory, settlementProperties } from "@/modules/settlement/loader";
 import { yearSchema } from "@/modules/settlement/validation";
 import { Notice, PageTitle, Section } from "@/components/stammdaten/views";
 import { MasterForm } from "@/components/stammdaten/form";
@@ -11,13 +11,15 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { euro } from "@/components/finance/overview";
 import { Button } from "@/components/ui/button";
 import { SettlementCosts, SettlementHints, StatementCard } from "@/components/settlement/draft";
+import { SettlementReview } from "@/components/settlement/review";
 import type { Search } from "../routing";
 import { finalizeAction, heatingAction, pdfAction, voidAction } from "./actions";
 
 const field = "min-h-11 min-w-0 w-full rounded-xl border border-border bg-card px-3";
 
 export default async function SettlementPage({ searchParams }: { searchParams: Search }) {
-  const [session, params, properties] = await Promise.all([requireAccess(), searchParams, settlementProperties()]);
+  const [session, params] = await Promise.all([requireAccess(), searchParams]);
+  const properties = await settlementProperties();
   const currentYear = berlinToday().getUTCFullYear();
   const parsedYear = yearSchema.safeParse(params.jahr);
   const year = parsedYear.success ? parsedYear.data : currentYear - 1;
@@ -41,8 +43,13 @@ export default async function SettlementPage({ searchParams }: { searchParams: S
     <p className="text-sm text-muted-foreground">{properties.length ? "Wähle eine Immobilie und das Abrechnungsjahr." : "Lege zuerst eine Immobilie an."}</p>
   </>;
 
-  const [input, open, history] = await Promise.all([loadDraftInput(property.id, year), openAdvances(property.id, year), settlementHistory(property.id, year)]);
+  const history = await settlementHistory(property.id, year);
   const active = history.find((row) => !row.voidedOn);
+  const [review, open] = await Promise.all([
+    active ? null : loadSettlementReview(property.id, year),
+    active ? null : openAdvances(property.id, year),
+  ]);
+  const input = review?.input ?? await loadDraftInput(property.id, year);
   const closed = year < currentYear;
   const draft = settlementDraft(input);
   const deadline = settlementDeadline(year);
@@ -59,7 +66,8 @@ export default async function SettlementPage({ searchParams }: { searchParams: S
     <p className={"rounded-2xl px-4 py-3 text-sm font-medium " + (today >= warnFrom ? "bg-warning-soft text-warning" : "bg-card text-muted-foreground")}>
       Abrechnung {year} für {property.name}: zustellen bis {displayDate(deadline)}.
     </p>
-    <SettlementHints blockers={draft.blockers} warnings={draft.warnings} heatingDifference={draft.heatingDifference} />
+    <SettlementHints blockers={draft.blockers} warnings={draft.warnings} heatingDifference={active ? draft.heatingDifference : null} />
+    {review && <SettlementReview review={review} draft={draft} propertyId={property.id} />}
     <SettlementCosts draft={draft} />
     {history.length > 0 && <Section title="Festgeschriebene Abrechnungen">
       <ul className="grid gap-3">{history.map((row) => <li key={row.id} className="grid gap-2 rounded-xl bg-surface p-4 text-sm">
@@ -80,7 +88,7 @@ export default async function SettlementPage({ searchParams }: { searchParams: S
       </li>)}</ul>
     </Section>}
     {!active && <>
-    {draft.statements.map((statement) => <StatementCard key={statement.leaseId} statement={statement} unitLabel={unitLabel(statement.unitId)} open={open[statement.leaseId]}
+    {draft.statements.map((statement) => <StatementCard key={statement.leaseId} statement={statement} unitLabel={unitLabel(statement.unitId)} open={open?.[statement.leaseId]}
       heating={canEdit && heatingLeases.has(statement.leaseId) ? { action: heatingAction, hidden: { leaseId: statement.leaseId, year: String(year), returnTo },
         value: input.heating[statement.leaseId]?.toFixed(2) } : undefined} />)}
     {canEdit && draft.statements.length > 0 && <Section title="Festschreiben">
