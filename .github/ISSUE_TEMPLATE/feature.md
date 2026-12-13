@@ -1,10 +1,10 @@
 ---
-name: Funktion vorschlagen
-about: Einen fehlenden Ablauf oder eine Verbesserung beschreiben
+name: Suggest a feature
+about: Describe a missing workflow or an improvement
 title: ''
 labels: enhancement
 ---
 
-## Welcher Ablauf soll verbessert werden?
+## Which workflow should improve?
 
-## Woran erkennen wir, dass die Änderung funktioniert?
+## How will we know the change works?

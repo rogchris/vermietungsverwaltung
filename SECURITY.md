@@ -1,5 +1,5 @@
-# Sicherheitslücken melden
+# Reporting a vulnerability
 
-Melde vermutete Sicherheitslücken vertraulich an den Repository-Inhaber über die Kontaktmöglichkeiten auf seinem [GitHub-Profil](https://github.com/rogchris). Verwende dafür einen privaten Kanal. Teile eine betroffene Version, eine Beschreibung der Auswirkung und Schritte mit synthetischen Daten. Entferne Zugangsdaten und personenbezogene Daten aus Anhängen und Protokollen.
+Report suspected vulnerabilities privately to the repository owner using the contact options on their [GitHub profile](https://github.com/rogchris). Include the affected version, potential impact and reproduction steps using synthetic data. Remove credentials and personal information from attachments and logs.
 
-Die [technische Sicherheitsdokumentation](docs/SECURITY.md) beschreibt Rollen, Zugriffsschutz und den Umgang mit Dokumenten.
+See the [technical security documentation](docs/SECURITY.md) for roles, access controls and document handling.

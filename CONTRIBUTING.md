@@ -1,5 +1,5 @@
-# Mitwirken
+# Contributing
 
-Verknüpfe größere Änderungen mit einem Issue und beschreibe dort das gewünschte Ergebnis. Öffne einen Pull Request gegen `main`. Für frühes Feedback eignet sich ein Draft-Pull-Request.
+Link substantial changes to an issue and describe the expected outcome. Open a pull request against `main`. Use a draft pull request for early feedback.
 
-Die [Projektregeln](AGENTS.md) beschreiben die Konventionen für Code, Datenbank und Sicherheit. Führe die betroffenen [Prüfungen](docs/TESTING.md) aus und dokumentiere die Ergebnisse im Pull Request. Verwende in Issues, Pull Requests und Tests ausschließlich synthetische Mieterdaten.
+See the [project guidelines](AGENTS.md) for code, database and security conventions. Run the relevant [checks](docs/TESTING.md) and report the results in your pull request. Use synthetic tenant data in issues, pull requests and tests. English is the default for GitHub discussions and contributions. German reports are welcome.

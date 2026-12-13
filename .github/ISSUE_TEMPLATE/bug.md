@@ -1,16 +1,16 @@
 ---
-name: Fehler melden
-about: Einen Fehler mit synthetischen Beispieldaten beschreiben
+name: Report a bug
+about: Describe a bug using synthetic example data
 title: ''
 labels: bug
 ---
 
-## Beobachtetes Verhalten
+## Observed behavior
 
-## Erwartetes Verhalten
+## Expected behavior
 
-## Schritte zur Reproduktion
+## Steps to reproduce
 
-## Version und Umgebung
+## Version and environment
 
-<!-- Melde Sicherheitslücken vertraulich gemäß SECURITY.md. Verwende synthetische Daten. -->
+<!-- Report vulnerabilities privately as described in SECURITY.md. Use synthetic data. -->

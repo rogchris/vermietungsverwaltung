@@ -1,11 +1,11 @@
-## Ziel und Änderung
+## Purpose and changes
 
-<!-- Verknüpfe das Issue und beschreibe das Ergebnis für die Nutzer. -->
+<!-- Link the issue and describe the outcome for users. -->
 
-## Prüfungen
+## Verification
 
-<!-- Nenne ausgeführte Prüfungen und offene Punkte. -->
+<!-- List the checks you ran and anything still outstanding. -->
 
-## Auswirkungen auf den Betrieb
+## Operational impact
 
-<!-- Beschreibe betroffene Migrationen, Berechtigungen oder Deployment-Schritte, falls relevant. -->
+<!-- Describe any migrations, permission changes or deployment steps. -->
