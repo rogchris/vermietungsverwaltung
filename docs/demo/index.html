@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Geführte Demo · Vermietungsverwaltung</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <strong>Vermietungsverwaltung</strong>
+    <a href="https://github.com/rogchris/vermietungsverwaltung">GitHub ↗</a>
+  </header>
+  <main>
+    <p class="eyebrow">Geführte Demo · Fiktive Daten</p>
+    <h1>Von der Miete zum Bericht</h1>
+    <p class="intro">Verfolge eine Monatsmiete vom Dashboard bis zum PDF. Du kannst den Ablauf ohne Anmeldung ausprobieren.</p>
+    <noscript><p>Aktiviere JavaScript, um durch die Demo zu gehen.</p></noscript>
+    <div id="tour" hidden>
+      <ol class="steps" aria-label="Schritte der Demo">
+        <li aria-current="step">Dashboard</li><li>Forderung</li><li>Teilzahlung</li><li>Bericht</li>
+      </ol>
+      <section class="panel" data-step="0">
+        <h2 tabindex="-1">Dein Dashboard</h2>
+        <p>Für die Einheit <strong>Demo-A01</strong> im Demo-Objekt A steht eine Monatsmiete aus.</p>
+        <dl class="metrics">
+          <div><dt>Sollmiete</dt><dd>900,00 €</dd></div>
+          <div><dt>Bezahlt</dt><dd data-paid>0,00 €</dd></div>
+          <div><dt>Offen</dt><dd data-open>900,00 €</dd></div>
+        </dl>
+        <button type="button" data-next="1">Forderung ansehen</button>
+      </section>
+      <section class="panel" data-step="1" hidden>
+        <h2 tabindex="-1">Monatsforderung prüfen</h2>
+        <p>Die Forderung für Demo-A01 setzt sich aus der Grundmiete und der Betriebskostenvorauszahlung zusammen.</p>
+        <dl class="line-items">
+          <div><dt>Grundmiete</dt><dd>800,00 €</dd></div>
+          <div><dt>Betriebskostenvorauszahlung</dt><dd>100,00 €</dd></div>
+          <div><dt>Gesamtforderung</dt><dd>900,00 €</dd></div>
+        </dl>
+        <div class="actions"><button type="button" data-next="2">Zur Teilzahlung</button><button type="button" class="secondary" data-next="0">Zurück</button></div>
+      </section>
+      <section class="panel" data-step="2" hidden>
+        <h2 tabindex="-1">Teilzahlung buchen</h2>
+        <p>Für diese Demo ist eine Zahlung von 600 € vorbereitet. Ordne sie der Monatsforderung zu.</p>
+        <dl class="line-items">
+          <div><dt>Verwendungszweck</dt><dd>Miete Demo-A01</dd></div>
+          <div><dt>Zahlungseingang</dt><dd>600,00 €</dd></div>
+        </dl>
+        <div class="actions"><button id="book" type="button">600 € zuordnen</button><button type="button" class="secondary" data-next="1">Zurück</button></div>
+      </section>
+      <section class="panel" data-step="3" hidden>
+        <h2 tabindex="-1">Finanzbericht ansehen</h2>
+        <p>Die Teilzahlung ist zugeordnet. Der Restbetrag bleibt als offene Forderung sichtbar.</p>
+        <dl class="metrics">
+          <div><dt>Sollmiete</dt><dd>900,00 €</dd></div>
+          <div><dt>Bezahlt</dt><dd data-paid></dd></div>
+          <div><dt>Offen</dt><dd data-open></dd></div>
+        </dl>
+        <div class="actions"><a class="button" href="beispielbericht.pdf" download>Beispielbericht herunterladen (PDF)</a><button type="button" class="secondary" id="reset">Demo neu starten</button></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
