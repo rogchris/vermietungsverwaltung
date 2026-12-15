@@ -1,0 +1,7 @@
+# Optional outbound HTTPS for approved data sources and inference. No published ports.
+services:
+  app:
+    networks:
+      - market
+networks:
+  market: {}

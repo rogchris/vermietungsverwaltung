@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { requireAccess } from "@/modules/authentication/access";
+import { Analysis } from "@/components/valuation-analysis"
+import { provider } from "@/modules/ai/provider"
 import { bankDocuments, bankPayload, ownedBankVersion } from "@/modules/bank-package/service";
 import { bankSections, evidenceKeys, evidenceTypes, sectionKeys } from "@/modules/bank-package/options";
 import { idSchema } from "@/modules/stammdaten/validation";
@@ -79,7 +81,7 @@ export default async function BankPackagePage({ params, searchParams }: DetailPr
           { name: "rentRows", label: "Mietpositionen", type: "textarea", maxLength: 6000,
             hint: "Eine Position je Zeile, etwa EG links | vermietet | 800,00 | Angabe. Weitere Status: leer, geplant. Herkunft: Angabe oder Schätzung. Ohne Eingabe verwendet die Mappe, soweit vorhanden, die Bestandsmieten." },
           { name: "riskNotes", label: "Eigene Risikohinweise", type: "textarea", maxLength: 1800 },
-        ]} />
+        ]}>{project.acquiredPropertyId && provider() && <Analysis id={project.acquiredPropertyId} />}</MasterForm>
     </Section>
   </>;
 }

@@ -1,3 +1,4 @@
+import {freeze} from "@/modules/valuation/report"
 import { Prisma } from "@/generated/prisma/client";
 import { privateFileExists } from "@/lib/private-storage";
 import { getDb } from "@/lib/db";
@@ -76,7 +77,7 @@ export async function enqueueBankPackage(userId: string, projectId: string, inpu
         const previous = await tx.bankSnapshot.findFirst({ where: { projectId }, orderBy: { version: "desc" }, select: { version: true } });
         const version = (previous?.version ?? 0) + 1;
         const payload = createBankPayload(project, scenarios, files, rents, input, today);
-        await tx.reportJob.create({ data: { id: input.id, userId, propertyId: project.acquiredPropertyId, type: "BANK_PACKAGE", period, months: 1 } });
+        await tx.reportJob.create({ data: { id: input.id, userId, propertyId: project.acquiredPropertyId, type: "BANK_PACKAGE", valuationSnapshot: project.acquiredPropertyId ? await freeze(tx,project.acquiredPropertyId,userId,input.approval):undefined, period, months: 1 } });
         const snapshot = await tx.bankSnapshot.create({ data: { jobId: input.id, projectId, version, formatVersion: bankFormatVersion, payload } });
         await audit(tx, userId, "bank_package.queued", "BankSnapshot", snapshot.jobId);
         return snapshot;

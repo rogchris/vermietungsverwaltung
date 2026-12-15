@@ -19,3 +19,7 @@ Die Versionen sind im Kaufprojekt für das Konto sichtbar, das sie beauftragt ha
 Bei einem fehlgeschlagenen Auftrag versucht der Worker die Verarbeitung entsprechend der vorhandenen Wiederholungsregeln erneut. Nach einem endgültigen Fehler kann ein neuer Auftrag als neue Version erstellt werden. Die Berichtserstellung begrenzt die Summe der Zinsbindungen auf 8.000 Tilgungsmonate pro Mappe. Für die Zusammenführung gelten zwölf Dateien, 25 MiB und 80 Anlagenseiten. Der Zusammenführungsschritt hat ein Zeitlimit von 30 Sekunden.
 
 Die Bankmappe ist eine Planungs- und Prüfunterlage. Die Finanzierungsentscheidung liegt beim Kreditgeber.
+
+## Bewertung im Bestand
+
+Für übernommene Kaufprojekte friert der Auftrag zusätzlich die Bewertung der verknüpften Immobilie ein. Die Bankmappe behält ihren bestehenden Snapshot, der Bewertungsanhang nutzt das unveränderliche Feld `ReportJob.valuationSnapshot`. Frühere Aufträge und reine Ankaufsvorhaben bleiben ohne Bewertungsanhang. [Details](VALUATION.md).

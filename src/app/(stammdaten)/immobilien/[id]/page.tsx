@@ -3,6 +3,7 @@ import { propertyFields } from "@/components/stammdaten/fields";
 import { MasterForm } from "@/components/stammdaten/form";
 import { ActionLink, Details, Notice, PageTitle, RecordList, Section } from "@/components/stammdaten/views";
 import { requireAccess } from "@/modules/authentication/access";
+import { Valuation } from "@/components/valuation";
 import { propertyDetail } from "@/modules/properties/service";
 import { states } from "@/modules/properties/validation";
 import { displayDate, displayDecimal, propertyTypes, unitStatuses } from "@/modules/stammdaten/presentation";
@@ -67,6 +68,7 @@ export default async function PropertyPage({ params, searchParams }: DetailProps
         ]} submit="Schlüssel speichern" /></div>
       </details>}
     </Section>
+    {!editing && <Valuation id={id} edit={canEdit} message={query.bewertung} />}
     {canManage && !editing && <Section title="Archiv">
       <MasterForm key={property.version} action={archivePropertyAction.bind(null, id, !property.archivedAt)} hidden={version}
         submit={property.archivedAt ? "Immobilie reaktivieren" : "Immobilie archivieren"}

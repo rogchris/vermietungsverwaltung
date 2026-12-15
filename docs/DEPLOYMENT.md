@@ -20,3 +20,7 @@ Zielsystem ist Ubuntu 24.04 LTS mit Docker Engine und Compose. `compose.producti
 - Der Worker verarbeitet höchstens einen Chromium-Bericht gleichzeitig. Er läuft ohne Root, ohne Linux-Capabilities, mit Speicher-/Prozesslimits und ohne externen Netzwerkzugang. Das Rendering sperrt Seitenrequests und JavaScript. Der Linux-Chromium-Sandboxmodus erfordert geeignete User-Namespaces und eine geprüfte Seccomp-Konfiguration. `CHROMIUM_SANDBOX=1` erst nach erfolgreicher Startprobe setzen.
 
 Beide Compose-Dateien wurden mit Compose config geprüft. Das Caddyfile wurde mit Caddy 2.11.9 adaptiert. Die Produktionscontainer und die TLS-Zertifikatsausstellung konnten lokal ohne Docker-Engine und eigene Domain nicht gestartet werden. Vor Freigabe stehen Compose-Start, HTTPS, ClamAV-Erreichbarkeit, Browserbetrieb im Zielcontainer, Backupziel und ein Restore im Zielsetup zur Abnahme an.
+
+## Optionale externe Datenquellen
+
+Die Produktionsnetze bleiben standardmäßig isoliert. Für Eurostat, freigegebene regionale Quellen oder externe KI kann die Betriebsverantwortung zusätzlich `-f compose.market.yaml` nach `-f compose.production.yaml` verwenden. Das zusätzliche Bridge-Netz gibt der App ausgehenden Netzwerkzugriff, veröffentlicht keine Ports und ist keine Ziel- oder Protokollbeschränkung. Ausgehende Ziele gegebenenfalls auf Hostebene begrenzen. Worker und Datenbank bleiben intern. [Konfiguration](VALUATION.md).
