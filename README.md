@@ -1,5 +1,10 @@
 [Deutsche Version](README.de.md)
 
+[![CI](https://github.com/rogchris/vermietungsverwaltung/actions/workflows/verify.yml/badge.svg)](https://github.com/rogchris/vermietungsverwaltung/actions/workflows/verify.yml)
+[![Node.js 24](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)](.node-version)
+[![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9.3-3178C6?logo=typescript&logoColor=white)](package.json)
+
 # Vermietungsverwaltung
 
 Vermietungsverwaltung is a web app for managing rental contracts, monthly charges, payments and related documents. **The application interface is in German.** The [synthetic demo](docs/DEMO.md) follows a €900 monthly charge, a €600 payment and the €300 balance through to a PDF report.
