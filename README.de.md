@@ -1,3 +1,8 @@
+[![CI](https://github.com/rogchris/vermietungsverwaltung/actions/workflows/verify.yml/badge.svg)](https://github.com/rogchris/vermietungsverwaltung/actions/workflows/verify.yml)
+[![Node.js 24](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)](.node-version)
+[![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9.3-3178C6?logo=typescript&logoColor=white)](package.json)
+
 # Vermietungsverwaltung
 
 [English](README.md)
