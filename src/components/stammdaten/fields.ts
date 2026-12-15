@@ -4,7 +4,7 @@ import { editableUnitStatuses } from "@/modules/rental-units/validation";
 import { chargeModes, choices, dateInput, propertyTypes, rentModels, unitStatuses, unitUses } from "@/modules/stammdaten/presentation";
 import type { Choice, Field } from "./form";
 
-export function propertyFields(value?: Omit<Property, "archivedAt">): Field[] {
+export function propertyFields(value?: Omit<Property, "archivedAt" | "noInvestmentsConfirmed" | "purchaseFees" | "heatingType" | "buildingCondition">): Field[] {
   return [
     { name: "name", label: "Objektbezeichnung", value: value?.name, required: true, maxLength: 120 },
     { name: "type", label: "Immobilientyp", type: "select", options: choices(propertyTypes), value: value?.type ?? "MULTI_FAMILY", required: true },

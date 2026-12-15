@@ -5,6 +5,7 @@ import { getDb } from "../../src/lib/db";
 import { processNextReport } from "../../src/modules/reports/jobs";
 import { renderPdf } from "../../src/modules/reports/pdf";
 import { berlinToday } from "../../src/modules/stammdaten/calendar";
+import { financeFixture } from "../support/finance-fixture";
 import { masterDataFixture } from "../support/master-data-fixture";
 
 const db = getDb();
@@ -46,6 +47,25 @@ async function createTenant(page: Page, firstName: string, lastName: string) {
   await save(page);
   return new URL(page.url()).pathname;
 }
+
+test("bewertet eine Immobilie und erstellt ein PDF ohne KI", async ({page})=>{
+  const fixture = await masterDataFixture(true);
+  try {
+    const {propertyId}=await financeFixture(fixture.id,fixture.prefix);
+    await signIn(page,fixture);
+    await page.goto("/immobilien/"+propertyId);
+    await page.getByText("Manuelle Bewertung erfassen").click();
+    await page.getByLabel("Immobilienwert (€)").fill("300000,01");
+    await page.getByLabel("Quelle / Begründung").fill("Synthetische Bewertung");
+    await page.getByRole("button",{name:"Bewertung bestätigen"}).click();
+    await expect(page.locator("#wert")).toContainText("300.000,01 €");
+    await expect(page.getByText("KI-Analyse erstellen")).toHaveCount(0);
+    await page.getByRole("button",{name:"Bewertungsbericht erstellen"}).click();
+    await expect(page).toHaveURL(/\/berichte$/);
+    expect(await processNextReport(renderPdf)).toBe(true);
+    await expect(page.getByText("PDF herunterladen")).toBeVisible();
+  } finally {await fixture.dispose()}
+});
 
 test("verwaltet Bestand, Vertrag und Mietkonditionen mit einem temporären Konto", async ({ page }) => {
   test.setTimeout(95_000);

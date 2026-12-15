@@ -44,3 +44,7 @@ After generating the Prisma client, run `npm run lint`, `npm run typecheck` and 
 Use synthetic records and documents for demos. The app requires a session with two-factor authentication. Before handling real tenant data, review access controls, HTTPS, credentials and upload scanning, and verify that backups can be restored in the intended environment. [Security](docs/SECURITY.md) · [Deployment](docs/DEPLOYMENT.md) · [Backup and restore](docs/BACKUP_RESTORE.md)
 
 This repository does not include a project license.
+
+## Property valuation
+
+The property and dashboard views now show versioned estimates, investment allocations, rental yields, coverage and data quality. Valuation PDFs and bank packages for linked properties use frozen inputs. AI is optional and disabled by default. See [market coverage, calculation rules, configuration and limitations](docs/VALUATION.md).

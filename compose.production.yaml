@@ -65,6 +65,15 @@ services:
     build: { context: ".", target: app }
     environment:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL fehlt}
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_PROVIDER: ${AI_PROVIDER:-hetzner}
+      AI_BASE_URL: ${AI_BASE_URL:-https://inference.hetzner.com/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-15000}
+      AI_MAX_OUTPUT_TOKENS: ${AI_MAX_OUTPUT_TOKENS:-800}
+      VALUATION_FEEDS: ${VALUATION_FEEDS:-[]}
+      VALUATION_SERIES: ${VALUATION_SERIES:-[]}
       BETTER_AUTH_URL: https://${APP_DOMAIN:?APP_DOMAIN fehlt}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET fehlt}
       AUTH_CLIENT_IP_HEADER: x-vermietung-client-ip

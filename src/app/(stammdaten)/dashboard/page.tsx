@@ -1,3 +1,4 @@
+import { Valuation } from "@/components/valuation";
 import Link from "next/link";
 import { ChevronRight, CircleAlert, House } from "lucide-react";
 import { requireAccess } from "@/modules/authentication/access";
@@ -121,6 +122,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         </p>
       </div>}
     </Section>
+    <Valuation id={selection.propertyId} />
     <Section title="Objektübersicht"><RecordList records={data.inventory.map((item) => ({ href: `/immobilien/${item.id}`, title: item.name,
       subtitle: item.city + " · " + item.units + " Einheiten", status: item.rented + " vermietet" }))} empty="Für die Auswahl sind keine Immobilien vorhanden." /></Section>
   </>;

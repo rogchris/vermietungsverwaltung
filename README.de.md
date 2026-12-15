@@ -44,3 +44,7 @@ Nach der Prisma-Generierung `npm run lint`, `npm run typecheck` und `npm test` a
 Für Demos synthetische Daten und Dokumente verwenden. Der Zugang erfordert eine Sitzung mit eingerichtetem zweiten Faktor. Vor dem Einsatz mit echten Mieterdaten Zugriffsschutz, HTTPS, Zugangsdaten und Upload-Prüfung prüfen und die Wiederherstellung aus einem Backup in der vorgesehenen Umgebung testen. [Sicherheit](docs/SECURITY.md) · [Deployment](docs/DEPLOYMENT.md) · [Backup und Wiederherstellung](docs/BACKUP_RESTORE.md)
 
 Das Repository enthält keine Projektlizenz.
+
+## Immobilienbewertung
+
+Unter „Wertentwicklung“ lassen sich Immobilien bewerten, Investitionen prüfen und Berichte erstellen. Das Dashboard zeigt Abdeckung und Kennzahlen des Bestands. Die optionale KI ist standardmäßig deaktiviert. [Datenquellen, Berechnungen, Einrichtung und Grenzen](docs/VALUATION.md).

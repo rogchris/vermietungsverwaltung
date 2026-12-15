@@ -117,6 +117,9 @@ it("übernimmt aktive Bestandsmieten und kennzeichnet fehlende Originaldateien",
     const input = bankInput.parse({ id: crypto.randomUUID(), sections: sectionKeys, rentRows: "", riskNotes: "",
       evidence: Object.fromEntries(evidenceKeys.map((key) => [key, key === "rents" ? document : ""])) });
     const data = bankPayload(await enqueueBankPackage(user.id, projectId, input));
+    const frozen = await db.reportJob.findUniqueOrThrow({where:{id:input.id}});
+    expect(frozen.valuationSnapshot).toMatchObject({version:1,scope:"Immobilie"});
+    expect(JSON.stringify(frozen.valuationSnapshot)).not.toContain(tenantId);
     expect(data.rentOrigin).toBe("portfolio");
     expect(data.rentSummary.currentAnnual).toBe("9906");
     expect(data.rents[0]).toMatchObject({ unit: "EG", monthly: "825.50", source: "entered" });

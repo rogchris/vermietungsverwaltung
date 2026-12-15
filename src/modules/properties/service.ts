@@ -1,3 +1,5 @@
+import {applyRevision} from "../valuation/write"
+import {market} from "../valuation/market"
 import type { z } from "zod";
 import type { Prisma, PropertyType } from "@/generated/prisma/client";
 import { getDb } from "@/lib/db";
@@ -48,6 +50,9 @@ export function saveProperty(actor: string, id: string, data: PropertyInput, ver
       ensureVersion(await tx.property.updateMany({
         where: { id, version, archivedAt: null }, data: { ...data, version: { increment: 1 } },
       }));
+    }
+    if(data.purchaseDate && data.purchasePrice || await tx.valuation.count({where:{propertyId:id}})){
+      await applyRevision(tx,actor,id,{kind:"refresh"},(await market(false,undefined,tx)).all);
     }
     await audit(tx, actor, version === undefined ? "property.created" : "property.updated", "Property", id);
   });

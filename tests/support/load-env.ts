@@ -12,6 +12,10 @@ if (url.protocol !== "postgresql:" || !["localhost", "127.0.0.1", "[::1]"].inclu
   throw new Error("Tests benötigen die lokale Datenbank vermietung_test.");
 }
 process.env.DATABASE_URL = connection;
+process.env.AI_ENABLED = "false";
+process.env.VALUATION_OFFLINE = "true";
+process.env.VALUATION_SERIES = "[]";
+process.env.VALUATION_FEEDS = "[]";
 process.env.BETTER_AUTH_URL = "http://localhost:3100";
 if (!process.env.BETTER_AUTH_SECRET || process.env.BETTER_AUTH_SECRET.length < 32) {
   throw new Error("BETTER_AUTH_SECRET für Tests fehlt.");

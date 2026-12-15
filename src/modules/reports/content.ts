@@ -9,7 +9,7 @@ import { berlinToday } from "@/modules/stammdaten/calendar";
 import { displayDate, displayDecimal, displayPeriod, propertyTypes, unitStatuses, unitUses } from "@/modules/stammdaten/presentation";
 
 export const reportTypes = {
-  BANK_PACKAGE: "Bankmappe",
+  BANK_PACKAGE: "Bankmappe", VALUATION: "Immobilienbewertung",
   PROPERTY: "Immobilien-Stammdatenblatt", RENT: "Mietübersicht", TENANTS: "Mieterliste", PAYMENTS: "Zahlungsübersicht",
   ARREARS: "Mietrückstandsliste", CASHFLOW: "Einnahmen-Ausgaben-Bericht", ANNUAL: "Jahresübersicht je Immobilie", SETTLEMENT: "Nebenkostenabrechnung",
 } as const;

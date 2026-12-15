@@ -32,6 +32,8 @@ export async function masterDataFixture(login = false) {
         await tx.allocation.deleteMany({ where: { paymentId: { in: ids("Payment") } } });
         await tx.payment.deleteMany({ where: { id: { in: ids("Payment") } } });
         const properties = ids("Property");
+        await tx.valuation.deleteMany({where:{propertyId:{in:properties}}});
+        await tx.investmentDecision.deleteMany({where:{expense:{propertyId:{in:properties}}}});
         await tx.payment.deleteMany({ where: { propertyId: { in: properties }, allocations: { none: {} } } });
         await tx.repair.deleteMany({ where: { unitId: { in: ids("RentalUnit") } } });
         await tx.expense.deleteMany({ where: { OR: [{ id: { in: ids("Expense") } }, { propertyId: { in: properties } }] } });
