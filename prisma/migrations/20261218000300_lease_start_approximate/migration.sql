@@ -1,0 +1,1 @@
+ALTER TABLE "Lease" ADD COLUMN "startApproximate" BOOLEAN NOT NULL DEFAULT false;

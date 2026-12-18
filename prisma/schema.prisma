@@ -284,6 +284,7 @@ model Lease {
   unitId         String
   unit           RentalUnit            @relation(fields: [unitId], references: [id], onDelete: Restrict)
   startsOn       DateTime              @db.Date
+  startApproximate Boolean              @default(false)
   receivablesFrom DateTime?             @db.Date
   endsOn         DateTime?             @db.Date
   rentModel      RentModel

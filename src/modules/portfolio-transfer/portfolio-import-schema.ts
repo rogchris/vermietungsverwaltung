@@ -15,6 +15,7 @@ const condition = z.strictObject({
 
 const lease = z.strictObject({
   startsOn: day,
+  startApproximate: z.boolean().default(false),
   endsOn: day.nullable(),
   receivablesFrom: day,
   rentModel: z.enum(RentModel),

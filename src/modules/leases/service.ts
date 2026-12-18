@@ -70,7 +70,7 @@ async function writeLease<T>(operation: (tx: Prisma.TransactionClient) => Promis
 }
 
 export async function createLeaseInTransaction(
-  tx: Prisma.TransactionClient, actor: string, unitId: string, id: string, data: LeaseInput, receivablesFrom: Date | null = null,
+  tx: Prisma.TransactionClient, actor: string, unitId: string, id: string, data: LeaseInput, receivablesFrom: Date | null = null, startApproximate = false,
 ) {
   const { tenantIds, startsOn, baseRent, operatingCosts, operatingMode, heatingCosts, heatingMode, ...details } = data;
   if (receivablesFrom && (receivablesFrom < startsOn || (details.endsOn && receivablesFrom > details.endsOn))) {
@@ -86,7 +86,7 @@ export async function createLeaseInTransaction(
   await rejectOverlap(tx, unitId, id, startsOn, details.endsOn);
   await tx.lease.create({
     data: {
-      id, unitId, startsOn, receivablesFrom, ...details,
+      id, unitId, startsOn, startApproximate, receivablesFrom, ...details,
       tenants: { createMany: { data: tenantIds.map((tenantId) => ({ tenantId })) } },
       terms: { create: { effectiveFrom: startsOn, baseRent, operatingCosts, operatingMode, heatingCosts, heatingMode } },
     },

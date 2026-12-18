@@ -35,7 +35,7 @@ export default async function LeasePage({ params, searchParams }: DetailProps) {
     <Section title={editing ? "Vertragsdaten bearbeiten" : "Vertragsdaten"}>
       {editing ? <MasterForm key={lease.version} action={updateLeaseAction.bind(null, id)} fields={leaseDetailFields(lease)} hidden={version} cancel={href} /> :
         <Details entries={[
-          ["Zeitraum", displayPeriod(lease.startsOn, lease.endsOn)], ["Mietmodell", rentModels[lease.rentModel]],
+          ["Zeitraum", displayPeriod(lease.startsOn, lease.endsOn)], ["Beginn ungefähr", lease.startApproximate ? "Ja" : "Nein"], ["Mietmodell", rentModels[lease.rentModel]],
           ["Fälligkeitstag", `${lease.dueDay}. Kalendertag`], ["Kaution", displayDecimal(lease.deposit, "€")],
           ["Kautionsvereinbarung", lease.depositTerms || null],
           ["Aktuelle Gesamtmiete", current ? displayDecimal(totalRent(current), "€") : null],

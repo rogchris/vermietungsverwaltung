@@ -26,7 +26,7 @@ export default async function LeasesPage({ searchParams }: { searchParams: Searc
       href: `/mietvertraege/${lease.id}`, title: `${lease.unit.property.name} · ${lease.unit.label}`,
       subtitle: [
         lease.tenants.map(({ tenant }) => `${tenant.firstName} ${tenant.lastName}`).join(", "),
-        displayPeriod(lease.startsOn, lease.endsOn),
+        displayPeriod(lease.startsOn, lease.endsOn) + (lease.startApproximate ? " · Beginn ungefähr" : ""),
       ].filter(Boolean).join(" · "),
       status: leaseStatus(lease.startsOn, lease.endsOn, today),
     }))} empty={query || state !== "alle" ? "Keine Mietverträge für diese Auswahl." : "Noch keine Mietverträge vorhanden. Mietverträge legst du auf der Seite einer leerstehenden Einheit an."} />

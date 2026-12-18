@@ -38,7 +38,7 @@ it("imports once, starts receivables at the explicit date, and rejects an existi
         monthlyOwnerCosts: "100.00", rentIsNet: false, approximate: false,
       }, valuations: [{ on: "2020-01-01", amount: "200000.00", source: "Synthetische Bewertung" }] }],
       leases: [{ propertyId, unitLabel: "WE 1", lease: {
-        startsOn: "2000-01-01", endsOn: null, receivablesFrom: "2000-03-01", rentModel: "FIXED",
+        startsOn: "2000-01-01", startApproximate: true, endsOn: null, receivablesFrom: "2000-03-01", rentModel: "FIXED",
         dueDay: 3, deposit: "0.00", depositTerms: "", terms: [
           { effectiveFrom: "2000-01-01", baseRent: "1000.00", operatingCosts: "0.00", operatingMode: "NONE", heatingCosts: "0.00", heatingMode: "NONE" },
           { effectiveFrom: "2000-02-01", baseRent: "1100.00", operatingCosts: "0.00", operatingMode: "NONE", heatingCosts: "0.00", heatingMode: "NONE" },
@@ -61,6 +61,7 @@ it("imports once, starts receivables at the explicit date, and rejects an existi
     expect((await importPortfolio(fixture.id, data)).status).toBe("imported");
     expect((await importPortfolio(fixture.id, data)).status).toBe("already-imported");
     expect(await db.lease.count({ where: { unitId } })).toBe(1);
+    expect(await db.lease.findFirstOrThrow({ where: { unitId }, select: { startApproximate: true } })).toEqual({ startApproximate: true });
     expect(await db.tenant.count({ where: { leases: { some: { lease: { unitId } } } } })).toBe(1);
     expect(await generateReceivables(fixture.id, new Date("2000-01-01"), propertyId)).toBe(0);
     expect(await generateReceivables(fixture.id, new Date("2000-02-01"), propertyId)).toBe(0);

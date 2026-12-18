@@ -10,6 +10,8 @@ Der Import schreibt in einer Datenbanktransaktion. Ein erneuter Lauf mit derselb
 
 `startsOn` beschreibt den rechtlichen Vertragsbeginn; `receivablesFrom` ist der früheste Forderungsbeginn im System und muss innerhalb der Vertragslaufzeit liegen. Die erste Mietkondition gilt ab `startsOn`, spätere Konditionen können auch vor `receivablesFrom` beginnen. Für die Forderung am Stichtag zählt die dann gültige Kondition.
 
+Ist ein historischer Vertragsbeginn nur ungefähr bekannt, setzt die Datei `startApproximate: true`. Die Vertragsliste, die Einheitsseite und die Vertragsdetails zeigen dann „Beginn ungefähr“ an. Der Forderungsbeginn bleibt davon unabhängig.
+
 Der Worker ruft `generateReceivables` ausschließlich für den aktuellen Monat auf und holt alte Monate nicht nach. Auch ein manueller Aufruf für einen früheren Monat prüft `receivablesFrom`: Monate davor ergeben keine Forderung. Liegt `receivablesFrom` mitten im Monat, berechnet `monthlyRent` nur die verbleibenden Tage. Bestehende Verträge behalten `receivablesFrom = NULL`; für sie gilt weiterhin der Vertragsbeginn.
 
 Der Integrationstest verwendet ausschließlich erfundene Daten: Vertragsbeginn Januar 2000, Forderungsbeginn März 2000 und eine Mieterhöhung im Februar. Januar und Februar erzeugen jeweils 0 Forderungen; März erzeugt genau eine über 1.100,00 €. Er prüft außerdem den Probelauf, den zweiten Import und den Abbruch bei vorhandenem Vertrag.

@@ -32,7 +32,7 @@ type ResolvedPlan = {
   summary: {
     importId: string;
     properties: { id: string; name: string; financingVersion: 2; valuations: { on: string; amount: string; source: string }[] }[];
-    leases: { propertyName: string; unitLabel: string; tenantName: string; startsOn: string; receivablesFrom: string; terms: { effectiveFrom: string; baseRent: string }[] }[];
+    leases: { propertyName: string; unitLabel: string; tenantName: string; startsOn: string; startApproximate: boolean; receivablesFrom: string; terms: { effectiveFrom: string; baseRent: string }[] }[];
     counts: { properties: number; tenants: number; leases: number; rentConditions: number; valuations: number };
   };
 };
@@ -98,6 +98,7 @@ async function resolvePlan(tx: Prisma.TransactionClient, value: PortfolioImportF
       unitLabel: unit.label,
       tenantName,
       startsOn: item.lease.startsOn,
+      startApproximate: item.lease.startApproximate,
       receivablesFrom: item.lease.receivablesFrom,
       terms: item.lease.terms.map(({ effectiveFrom, baseRent }) => ({ effectiveFrom, baseRent })),
     };
@@ -163,7 +164,7 @@ export async function importPortfolio(actorId: string, value: PortfolioImportFil
         tenantIds: [tenantId],
         ...firstTerm,
       });
-      await createLeaseInTransaction(tx, actorId, unit.id, leaseId, leaseData, new Date(item.lease.receivablesFrom + "T00:00:00.000Z"));
+      await createLeaseInTransaction(tx, actorId, unit.id, leaseId, leaseData, new Date(item.lease.receivablesFrom + "T00:00:00.000Z"), item.lease.startApproximate);
       for (const [index, condition] of item.lease.terms.slice(1).entries()) {
         await addRentConditionInTransaction(
           tx, actorId, leaseId, index,

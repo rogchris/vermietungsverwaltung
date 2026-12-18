@@ -44,7 +44,7 @@ export default async function UnitPage({ params, searchParams }: DetailProps) {
       <RecordList records={unit.leases.map((lease) => ({
         href: `/mietvertraege/${lease.id}`,
         title: lease.tenants.map(({ tenant }) => `${tenant.firstName} ${tenant.lastName}`).join(", ") || "Mietvertrag",
-        subtitle: displayPeriod(lease.startsOn, lease.endsOn), status: leaseStatus(lease.startsOn, lease.endsOn, today),
+        subtitle: displayPeriod(lease.startsOn, lease.endsOn) + (lease.startApproximate ? " · Beginn ungefähr" : ""), status: leaseStatus(lease.startsOn, lease.endsOn, today),
       }))} empty="Für diese Einheit sind noch keine Mietverträge erfasst." />
     </Section>
     <RepairArchive unitId={id} propertyId={unit.propertyId} canEdit={canEdit} />
