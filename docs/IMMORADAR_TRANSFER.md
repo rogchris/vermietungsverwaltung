@@ -20,7 +20,7 @@ Administratoren können unter Ankauf eine `portfolio-summary`-Datei herunterlade
 }
 ```
 
-Geldwerte in Version 2 sind Dezimaltexte mit zwei Nachkommastellen. `buildPortfolioSummary` zieht standardmäßig 4 % Mietausfall von den aktiven Vertragskaltmieten ab; der Prozentsatz kann als dritter Parameter übergeben werden. Bei `rentIsNet: false` wird der Mietausfall vor `monthlyOwnerCosts` und Kreditrate berücksichtigt. Bei `rentIsNet: true` gilt die Mietangabe bereits als um Ausfall und Kosten bereinigt; weder Mietausfall noch Kosten werden erneut abgezogen. `null` bedeutet unbekannt. Eigengenutzte Immobilien werden nicht in die Vermietungssumme eingerechnet. Gemischte Eigennutzung bleibt offen, da ihre Aufteilung nicht sicher aus den Bestandsdaten folgt. Fehlende Miete, Finanzierung oder Bewertung machen die Summe unvollständig; der Überschuss ist dann `null`.
+Geldwerte in Version 2 sind Dezimaltexte mit zwei Nachkommastellen. `buildPortfolioSummary` zieht standardmäßig 4 % Mietausfall von den aktiven Vertragskaltmieten ab; der Prozentsatz kann als dritter Parameter übergeben werden. Bei `rentIsNet: false` wird der Mietausfall von der Kaltmiete abgezogen. Bei `rentIsNet: true` wird die Mietangabe nicht nochmals um Mietausfall gekürzt. In beiden Fällen werden `monthlyOwnerCosts` und anschließend die Kreditrate abgezogen. `null` bedeutet unbekannt; fehlende Eigentümerkosten machen daher den Überschuss unbekannt. Eigengenutzte Immobilien werden nicht in die Vermietungssumme eingerechnet. Gemischte Eigennutzung bleibt offen, da ihre Aufteilung nicht sicher aus den Bestandsdaten folgt. Fehlende Miete, Finanzierung oder Bewertung machen die Summe unvollständig; der Überschuss ist dann `null`.
 
 ## Kandidat aus ImmoRadar
 

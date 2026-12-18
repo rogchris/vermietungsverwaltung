@@ -7,11 +7,11 @@ import { compareCandidate } from "../../src/modules/portfolio-transfer/candidate
 
 const d = (value: string) => new Prisma.Decimal(value);
 const today = new Date("2026-12-18T12:00:00.000Z");
-const property = (bankFinancing: unknown, selfUsed = false): PortfolioProperty => ({
+const property = (bankFinancing: unknown, selfUsed = false, monthlyRent = "1000.00"): PortfolioProperty => ({
   bankFinancing, purchaseDate: null,
   units: [{ status: selfUsed ? "UNRENTABLE" : "RENTED", features: selfUsed ? "selbst genutzt" : "", leases: selfUsed ? [] : [{
     startsOn: new Date("2020-01-01T00:00:00.000Z"), endsOn: null,
-    terms: [{ effectiveFrom: new Date("2026-01-01T00:00:00.000Z"), baseRent: d("1000.00") }],
+    terms: [{ effectiveFrom: new Date("2026-01-01T00:00:00.000Z"), baseRent: d(monthlyRent) }],
   }] }],
   valuations: [{ amount: d("200000.00") }],
 });
@@ -24,9 +24,9 @@ it("exports complete v2 totals without exposing object-level data", () => {
 
 it("applies the configurable rent loss rate only to gross rent pools", () => {
   const grossRent = property({ version: 2, balance: "100000.00", monthlyPayment: "600.00", monthlyOwnerCosts: "100.00", rentIsNet: false });
-  const netRent = property({ version: 2, balance: "100000.00", monthlyPayment: "600.00", monthlyOwnerCosts: null, rentIsNet: true });
+  const netRent = property({ version: 2, balance: "100000.00", monthlyPayment: "600.00", monthlyOwnerCosts: "100.00", rentIsNet: true });
   expect(buildPortfolioSummary([grossRent], today, d("10")).monthly_surplus).toBe("200.00");
-  expect(buildPortfolioSummary([netRent], today, d("10")).monthly_surplus).toBe("400.00");
+  expect(buildPortfolioSummary([netRent], today, d("10")).monthly_surplus).toBe("300.00");
 });
 
 it("subtracts the default 4% rent loss before owner costs and payment", () => {
@@ -34,10 +34,22 @@ it("subtracts the default 4% rent loss before owner costs and payment", () => {
   expect(result.monthly_surplus).toBe("360.00");
 });
 
-it("does not subtract monthly costs a second time for net rent pools", () => {
-  const result = buildPortfolioSummary([property({ version: 2, balance: "100000.00", monthlyPayment: "600.00", monthlyOwnerCosts: null, rentIsNet: true })], today);
+it("subtracts owner costs from net rent pools without applying rent loss again", () => {
+  const result = buildPortfolioSummary([property({ version: 2, balance: "100000.00", monthlyPayment: "600.00", monthlyOwnerCosts: "100.00", rentIsNet: true })], today);
   expect(result.complete).toBe(true);
-  expect(result.monthly_surplus).toBe("400.00");
+  expect(result.monthly_surplus).toBe("300.00");
+});
+
+it("subtracts owner costs from net rent in a low-rent reference case", () => {
+  const result = buildPortfolioSummary([property({ version: 2, balance: "100000.00", monthlyPayment: "500.00", monthlyOwnerCosts: "100.00", rentIsNet: true }, false, "400.00")], today);
+  expect(result.monthly_surplus).toBe("-200.00");
+});
+
+it("keeps net-rent surplus unknown when owner costs are missing", () => {
+  const result = buildPortfolioSummary([property({ version: 2, balance: "100000.00", monthlyPayment: "600.00", monthlyOwnerCosts: null, rentIsNet: true })], today);
+  expect(result.complete).toBe(false);
+  expect(result.monthly_surplus).toBeNull();
+  expect(result.missing).toContain("eigentuemerkosten");
 });
 
 it("reads legacy v1 balances but leaves surplus unknown when owner costs are absent", () => {

@@ -58,7 +58,7 @@ export function buildPortfolioSummary(properties: PortfolioProperty[], asOf: Dat
       if (version === 1) missing.add("eigentuemerkosten");
       if (balance == null) missing.add("darlehensstand"); else debt = add(debt, balance);
       if (payment == null) missing.add("kreditrate");
-      if (version === 2 && ownerCosts == null && data.rentIsNet !== true) missing.add("eigentuemerkosten");
+      if (version === 2 && ownerCosts == null) missing.add("eigentuemerkosten");
 
       let rent = new D(0);
       let rentKnown = true;
@@ -70,10 +70,9 @@ export function buildPortfolioSummary(properties: PortfolioProperty[], asOf: Dat
         } else if (unit.status !== "VACANT") rentKnown = false;
       }
       if (!rentKnown) missing.add("miete");
-      if (rentKnown && payment != null && version === 2 && (ownerCosts != null || data.rentIsNet === true) && typeof data.rentIsNet === "boolean") {
+      if (rentKnown && payment != null && ownerCosts != null && version === 2 && typeof data.rentIsNet === "boolean") {
         const netRent = data.rentIsNet === true ? rent : rent.minus(rent.times(rentLossRate).div(100));
-        const costs = data.rentIsNet === true ? new D(0) : ownerCosts ?? new D(0);
-        surplus = surplus.plus(netRent.minus(costs).minus(payment));
+        surplus = surplus.plus(netRent.minus(ownerCosts).minus(payment));
       }
     }
     const latestValue = property.valuations[0]?.amount;
