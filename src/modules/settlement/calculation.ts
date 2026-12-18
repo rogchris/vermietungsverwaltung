@@ -16,6 +16,7 @@ export type DraftInput = {
   keys: Partial<Record<OperatingCostType, AllocationKey>>;
   heating: Record<string, Decimal>;
   advances: Record<string, { operating: Decimal; heating: Decimal }>;
+  missingCharges?: { leaseId: string; unitId: string }[];
 };
 export type DraftLine = { costType: OperatingCostType; label: string; key: AllocationKey | null; totalAmount: Decimal; basis: string; share: string; amount: Decimal };
 export type DraftStatement = { leaseId: string; unitId: string; parties: string[]; days: number; lines: DraftLine[];
@@ -68,6 +69,8 @@ export function settlementDraft(input: DraftInput): Draft {
   const blockers = new Set<string>();
   const warnings: string[] = [];
   const unitLabel = (id: string) => input.units.find((unit) => unit.id === id)?.label ?? "Einheit";
+  for (const row of input.missingCharges ?? []) blockers.add(`Nebenkosten für ${unitLabel(row.unitId)} sind unbekannt.`);
+  const blockedLeases = new Set((input.missingCharges ?? []).map((row) => row.leaseId));
 
   const missing = input.expenses.filter((row) => !row.costType).length;
   if (missing) blockers.add(`${missing} Betriebskostenausgaben ohne Kostenart.`);
@@ -99,6 +102,7 @@ export function settlementDraft(input: DraftInput): Draft {
   const statements: DraftStatement[] = [];
 
   for (const lease of leases) {
+    if (blockedLeases.has(lease.id)) continue;
     const operating = advanceIntervals(lease, year, "operatingMode");
     const heating = advanceIntervals(lease, year, "heatingMode");
     if (!operating.length && !heating.length) continue;
@@ -162,7 +166,7 @@ export function settlementDraft(input: DraftInput): Draft {
     blockers: [...blockers], warnings };
 }
 
-type AmountTerm = { effectiveFrom: Date; operatingMode: ChargeMode; heatingMode: ChargeMode; operatingCosts: Decimal; heatingCosts: Decimal };
+type AmountTerm = { effectiveFrom: Date; operatingMode: ChargeMode; heatingMode: ChargeMode; operatingCosts: Decimal | null; heatingCosts: Decimal | null };
 
 // Anteil der gebuchten Monatsforderungen, der auf Vorauszahlungstage entfällt. Pauschalen werden nicht angerechnet.
 // Je Monat wird der gebuchte Betrag im Verhältnis der Tagesbeträge mit und ohne Vorauszahlung geteilt; so bleiben Korrekturen erhalten.
@@ -175,7 +179,9 @@ export function advanceShare(lease: { startsOn: Date; endsOn: Date | null; terms
     let all = zero, advance = zero;
     terms.forEach((term, index) => {
       const days = length(overlap(occupied, [[+term.effectiveFrom, +(terms[index + 1]?.effectiveFrom ?? end)]]));
-      const weight = term[costs].times(days);
+      const cost = term[costs];
+      if (cost === null) throw new Error("Nebenkosten sind unbekannt.");
+      const weight = cost.times(days);
       all = all.plus(weight);
       if (term[mode] === "ADVANCE") advance = advance.plus(weight);
     });

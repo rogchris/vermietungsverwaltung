@@ -6,6 +6,10 @@ Vor einer produktiven Ausführung sind Datenbank und `private-data` zu sichern u
 
 Der Import schreibt in einer Datenbanktransaktion. Ein erneuter Lauf mit derselben `importId` und demselben Inhalt gibt `already-imported` zurück. Wird dieselbe ID mit anderem Inhalt verwendet, bricht er ab. Besteht für eine betroffene Einheit bereits ein Vertrag, bricht der gesamte Import vor dem Schreiben ab. Platzhaltermieter besitzen keine Telefonnummer und keine E-Mail-Adresse; die Pflichtfelder für die Anschrift enthalten ausdrücklich Platzhalterwerte und müssen später mit belegten Daten ersetzt werden.
 
+Unbekannte Kaution, Betriebs- und Heizkosten werden als `null` gespeichert. `"0.00"` bedeutet dagegen einen bestätigten Nullbetrag. Für unbekannte Nebenkosten enthält die Monatsforderung nur die Kaltmiete; die Nebenkostenabrechnung meldet einen offenen Punkt und kann nicht festgeschrieben werden. Vertragsansicht und Dashboard zeigen die offenen Angaben als Aufgabe an.
+
+Administratoren können eine unbekannte Kaution in den Vertragsdaten und unbekannte Nebenkosten an der jeweiligen historischen Mietkondition ergänzen. Bereits gebuchte Forderungen werden dabei nicht nachträglich verändert; eine Korrektur muss gesondert nachvollziehbar gebucht werden.
+
 ## Beginn der Mietforderungen
 
 `startsOn` beschreibt den rechtlichen Vertragsbeginn; `receivablesFrom` ist der früheste Forderungsbeginn im System und muss innerhalb der Vertragslaufzeit liegen. Die erste Mietkondition gilt ab `startsOn`, spätere Konditionen können auch vor `receivablesFrom` beginnen. Für die Forderung am Stichtag zählt die dann gültige Kondition.

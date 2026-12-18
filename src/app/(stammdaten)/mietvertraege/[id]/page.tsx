@@ -8,7 +8,7 @@ import { leaseDetail } from "@/modules/leases/service";
 import { totalRent } from "@/modules/leases/rent";
 import { berlinToday } from "@/modules/stammdaten/calendar";
 import { chargeModes, displayDate, displayDecimal, displayPeriod, leaseStatus, rentModels } from "@/modules/stammdaten/presentation";
-import { addConditionAction, occupancyAction, updateLeaseAction } from "../../actions";
+import { addConditionAction, completeConditionAction, occupancyAction, updateLeaseAction } from "../../actions";
 import { detailId, type DetailProps } from "../../routing";
 
 export default async function LeasePage({ params, searchParams }: DetailProps) {
@@ -31,6 +31,8 @@ export default async function LeasePage({ params, searchParams }: DetailProps) {
       back={{ href: `/einheiten/${lease.unitId}`, label: "Einheit" }}
       action={canEdit && !editing && !adding && <ActionLink href={href + "?bearbeiten=1"}>Vertrag bearbeiten</ActionLink>} />
     <Notice value={query.meldung} />
+    {(lease.deposit === null || lease.terms.some((term) => term.operatingCosts === null || term.heatingCosts === null)) &&
+      <p className="rounded-2xl bg-warning-soft px-4 py-3 font-semibold text-warning">Nebenkosten bzw. Kaution offen</p>}
     <div><ActionLink href={"/dokumente?objekt=" + lease.unit.property.id + "&vertrag=" + id}>Dokumente zum Vertrag</ActionLink></div>
     <Section title={editing ? "Vertragsdaten bearbeiten" : "Vertragsdaten"}>
       {editing ? <MasterForm key={lease.version} action={updateLeaseAction.bind(null, id)} fields={leaseDetailFields(lease)} hidden={version} cancel={href} /> :
@@ -64,6 +66,13 @@ export default async function LeasePage({ params, searchParams }: DetailProps) {
             [`Heizkosten · ${chargeModes[term.heatingMode]}`, displayDecimal(term.heatingCosts, "€")],
             ["Gesamtmiete", displayDecimal(totalRent(term), "€")],
           ]} />
+          {canEdit && (term.operatingCosts === null || term.heatingCosts === null) && <details className="rounded-xl bg-warning-soft p-3">
+            <summary className="cursor-pointer font-semibold text-warning">Offene Nebenkosten ergänzen</summary>
+            <div className="mt-3"><MasterForm action={completeConditionAction.bind(null, id, term.id)} hidden={version} submit="Nebenkosten speichern" fields={[
+              ...(term.operatingCosts === null ? [{ name: "operatingCosts", label: "Betriebskosten (EUR)", type: "decimal" as const, maxLength: 15 }] : []),
+              ...(term.heatingCosts === null ? [{ name: "heatingCosts", label: "Heizkosten (EUR)", type: "decimal" as const, maxLength: 15 }] : []),
+            ]} /></div>
+          </details>}
         </li>)}
       </ol> : <p className="text-sm text-muted-foreground">Für diesen Vertrag sind keine Mietkonditionen hinterlegt.</p>}
     </Section>

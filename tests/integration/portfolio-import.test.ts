@@ -6,12 +6,16 @@ import { join } from "node:path";
 import { afterAll, expect, it } from "vitest";
 import { getDb } from "../../src/lib/db";
 import { generateReceivables } from "../../src/modules/finance/service";
+import { completeRentCondition } from "../../src/modules/leases/service";
 import { planPortfolioImport, importPortfolio } from "../../src/modules/portfolio-transfer/portfolio-import";
 import { portfolioImportFileSchema } from "../../src/modules/portfolio-transfer/portfolio-import-schema";
 import { saveProperty } from "../../src/modules/properties/service";
 import { propertyInput } from "../../src/modules/properties/validation";
 import { saveUnit } from "../../src/modules/rental-units/service";
 import { unitInput } from "../../src/modules/rental-units/validation";
+import { settlementDraft } from "../../src/modules/settlement/calculation";
+import { loadDraftInput } from "../../src/modules/settlement/loader";
+import { finalizeSettlement } from "../../src/modules/settlement/service";
 import { masterDataFixture } from "../support/master-data-fixture";
 
 const db = getDb();
@@ -39,9 +43,9 @@ it("imports once, starts receivables at the explicit date, and rejects an existi
       }, valuations: [{ on: "2020-01-01", amount: "200000.00", source: "Synthetische Bewertung" }] }],
       leases: [{ propertyId, unitLabel: "WE 1", lease: {
         startsOn: "2000-01-01", startApproximate: true, endsOn: null, receivablesFrom: "2000-03-01", rentModel: "FIXED",
-        dueDay: 3, deposit: "0.00", depositTerms: "", terms: [
-          { effectiveFrom: "2000-01-01", baseRent: "1000.00", operatingCosts: "0.00", operatingMode: "NONE", heatingCosts: "0.00", heatingMode: "NONE" },
-          { effectiveFrom: "2000-02-01", baseRent: "1100.00", operatingCosts: "0.00", operatingMode: "NONE", heatingCosts: "0.00", heatingMode: "NONE" },
+        dueDay: 3, deposit: null, depositTerms: "", terms: [
+          { effectiveFrom: "2000-01-01", baseRent: "1000.00", operatingCosts: null, operatingMode: "ADVANCE", heatingCosts: null, heatingMode: "ADVANCE" },
+          { effectiveFrom: "2000-02-01", baseRent: "1100.00", operatingCosts: null, operatingMode: "ADVANCE", heatingCosts: null, heatingMode: "ADVANCE" },
         ],
       } }],
     });
@@ -66,7 +70,19 @@ it("imports once, starts receivables at the explicit date, and rejects an existi
     expect(await generateReceivables(fixture.id, new Date("2000-01-01"), propertyId)).toBe(0);
     expect(await generateReceivables(fixture.id, new Date("2000-02-01"), propertyId)).toBe(0);
     expect(await generateReceivables(fixture.id, new Date("2000-03-01"), propertyId)).toBe(1);
-    expect((await db.rentReceivable.findFirstOrThrow({ where: { lease: { unitId } } })).baseRent.toFixed(2)).toBe("1100.00");
+    const savedLease = await db.lease.findFirstOrThrow({ where: { unitId }, include: { terms: true } });
+    expect(savedLease.deposit).toBeNull();
+    expect(savedLease.terms.every((term) => term.operatingCosts === null && term.heatingCosts === null)).toBe(true);
+    const due = await db.rentReceivable.findFirstOrThrow({ where: { lease: { unitId } } });
+    expect([due.baseRent.toFixed(2), due.operating.toFixed(2), due.heating.toFixed(2)]).toEqual(["1100.00", "0.00", "0.00"]);
+    expect(settlementDraft(await loadDraftInput(propertyId, 2000)).blockers).toContain("Nebenkosten für WE 1 sind unbekannt.");
+    await expect(finalizeSettlement(fixture.id, propertyId, 2000)).rejects.toThrow("offene Punkte");
+    const firstCondition = savedLease.terms.find((term) => term.effectiveFrom.toISOString().startsWith("2000-01-01"))!;
+    await completeRentCondition(fixture.id, savedLease.id, firstCondition.id, savedLease.version, { operatingCosts: "100", heatingCosts: "0" });
+    const completed = await db.rentCondition.findUniqueOrThrow({ where: { id: firstCondition.id }, select: { operatingCosts: true, heatingCosts: true } });
+    expect([completed.operatingCosts?.toFixed(2), completed.heatingCosts?.toFixed(2)]).toEqual(["100.00", "0.00"]);
+    await expect(completeRentCondition(fixture.id, savedLease.id, firstCondition.id, savedLease.version + 1, { operatingCosts: "999" }))
+      .rejects.toThrow("Keine offenen Nebenkosten");
     await expect(importPortfolio(fixture.id, { ...data, importId: randomUUID() })).rejects.toThrow("bereits ein Mietvertrag");
     expect(await db.lease.count({ where: { unitId } })).toBe(1);
   } finally { await fixture.dispose(); }

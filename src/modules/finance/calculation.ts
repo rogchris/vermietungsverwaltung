@@ -11,7 +11,7 @@ export function periodBounds(period: Date, months = 1) {
   return { start, end };
 }
 
-type Term = { effectiveFrom: Date; baseRent: Prisma.Decimal; operatingCosts: Prisma.Decimal; heatingCosts: Prisma.Decimal };
+type Term = { effectiveFrom: Date; baseRent: Prisma.Decimal; operatingCosts: Prisma.Decimal | null; heatingCosts: Prisma.Decimal | null };
 
 export function monthlyRent(lease: { startsOn: Date; endsOn: Date | null; receivablesFrom?: Date | null; dueDay: number; terms: Term[] }, period: Date) {
   const { start, end } = periodBounds(period);
@@ -26,8 +26,10 @@ export function monthlyRent(lease: { startsOn: Date; endsOn: Date | null; receiv
     const days = (Math.min(+until, last) - Math.max(+term.effectiveFrom, first)) / day;
     if (days <= 0) continue;
     base = base.plus(term.baseRent.times(days));
-    operating = operating.plus(term.operatingCosts.times(days));
-    heating = heating.plus(term.heatingCosts.times(days));
+    if (term.operatingCosts !== null && term.heatingCosts !== null) {
+      operating = operating.plus(term.operatingCosts.times(days));
+      heating = heating.plus(term.heatingCosts.times(days));
+    }
   }
   const monthDays = (+end - +start) / day;
   const round = (amount: Prisma.Decimal) => amount.div(monthDays).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);

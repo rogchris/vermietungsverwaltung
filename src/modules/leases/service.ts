@@ -3,11 +3,12 @@ import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/lib/db";
 import { activeLeaseOn, berlinToday } from "../stammdaten/calendar";
 import { audit, ensureVersion, MasterDataError, writeMasterData } from "../stammdaten/mutations";
-import type { conditionInput, leaseDetails, leaseInput } from "./validation";
+import type { conditionInput, leaseDetails, leaseInput, unknownCostInput } from "./validation";
 
 type LeaseInput = z.output<typeof leaseInput>;
 type LeaseDetails = z.output<typeof leaseDetails>;
 type ConditionInput = z.output<typeof conditionInput>;
+type UnknownCostInput = z.output<typeof unknownCostInput>;
 
 const names = { firstName: true, lastName: true, id: true } as const;
 const leaseUnit = { include: { property: { select: { id: true, name: true, archivedAt: true } } } } as const;
@@ -138,4 +139,25 @@ export async function addRentConditionInTransaction(tx: Prisma.TransactionClient
 
 export function addRentCondition(actor: string, id: string, version: number, data: ConditionInput) {
   return writeMasterData((tx) => addRentConditionInTransaction(tx, actor, id, version, data));
+}
+
+export function completeRentCondition(actor: string, leaseId: string, conditionId: string, version: number, data: UnknownCostInput) {
+  return writeMasterData(async (tx) => {
+    await writableLease(tx, leaseId, version);
+    const term = await tx.rentCondition.findFirst({ where: { id: conditionId, leaseId } });
+    if (!term) throw new MasterDataError("Die Mietkondition wurde nicht gefunden.");
+    const changes: { operatingCosts?: string; heatingCosts?: string } = {};
+    if (term.operatingCosts === null && data.operatingCosts != null) {
+      if (term.operatingMode === "NONE" && new Prisma.Decimal(data.operatingCosts).gt(0)) throw new MasterDataError("Bei „Keine“ muss der Betrag 0 sein.");
+      changes.operatingCosts = data.operatingCosts;
+    }
+    if (term.heatingCosts === null && data.heatingCosts != null) {
+      if (term.heatingMode === "NONE" && new Prisma.Decimal(data.heatingCosts).gt(0)) throw new MasterDataError("Bei „Keine“ muss der Betrag 0 sein.");
+      changes.heatingCosts = data.heatingCosts;
+    }
+    if (!Object.keys(changes).length) throw new MasterDataError("Keine offenen Nebenkosten wurden ergänzt.");
+    ensureVersion(await tx.lease.updateMany({ where: { id: leaseId, version }, data: { version: { increment: 1 } } }));
+    await tx.rentCondition.update({ where: { id: conditionId }, data: changes });
+    await audit(tx, actor, "lease.condition_completed", "RentCondition", conditionId);
+  });
 }

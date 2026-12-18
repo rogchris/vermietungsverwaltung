@@ -55,7 +55,7 @@ export function leaseDetailFields(value?: Lease): Field[] {
     { name: "endsOn", label: "Vertragsende", type: "date", value: dateInput(value?.endsOn), hint: "Leer lassen für einen unbefristeten Vertrag." },
     { name: "rentModel", label: "Mietmodell", type: "select", options: choices(rentModels), value: value?.rentModel ?? "FIXED", required: true },
     { name: "dueDay", label: "Fälligkeitstag (Kalendertag)", type: "integer", value: String(value?.dueDay ?? 3), required: true, maxLength: 2 },
-    { name: "deposit", label: "Kaution (EUR)", type: "decimal", value: value?.deposit.toString() ?? "0", required: true, maxLength: 15 },
+    { name: "deposit", label: "Kaution (EUR)", type: "decimal", value: value?.deposit?.toString() ?? "", maxLength: 15, hint: "Leer lassen, wenn unbekannt." },
     { name: "depositTerms", label: "Kautionsvereinbarung", type: "textarea", value: value?.depositTerms, maxLength: 2000 },
   ];
 }
@@ -64,9 +64,9 @@ function rentFields(value?: RentCondition): Field[] {
   return [
     { name: "baseRent", label: "Nettokaltmiete (EUR)", type: "decimal", value: value?.baseRent.toString(), required: true, maxLength: 15 },
     { name: "operatingMode", label: "Betriebskostenart", type: "select", options: choices(chargeModes), value: value?.operatingMode ?? "NONE", required: true },
-    { name: "operatingCosts", label: "Betriebskosten (EUR)", type: "decimal", value: value?.operatingCosts.toString() ?? "0", required: true, maxLength: 15 },
+    { name: "operatingCosts", label: "Betriebskosten (EUR)", type: "decimal", value: value?.operatingCosts?.toString() ?? "", maxLength: 15, hint: "Leer lassen, wenn unbekannt." },
     { name: "heatingMode", label: "Heizkostenart", type: "select", options: choices(chargeModes), value: value?.heatingMode ?? "NONE", required: true },
-    { name: "heatingCosts", label: "Heizkosten (EUR)", type: "decimal", value: value?.heatingCosts.toString() ?? "0", required: true, maxLength: 15 },
+    { name: "heatingCosts", label: "Heizkosten (EUR)", type: "decimal", value: value?.heatingCosts?.toString() ?? "", maxLength: 15, hint: "Leer lassen, wenn unbekannt." },
   ];
 }
 

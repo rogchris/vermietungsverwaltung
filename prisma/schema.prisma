@@ -289,7 +289,7 @@ model Lease {
   endsOn         DateTime?             @db.Date
   rentModel      RentModel
   dueDay         Int
-  deposit        Decimal               @db.Decimal(14, 2)
+  deposit        Decimal?              @db.Decimal(14, 2)
   depositTerms   String                @default("")
   version        Int                   @default(0)
   createdAt      DateTime              @default(now())
@@ -321,9 +321,9 @@ model RentCondition {
   lease          Lease      @relation(fields: [leaseId], references: [id], onDelete: Restrict)
   effectiveFrom  DateTime   @db.Date
   baseRent       Decimal    @db.Decimal(14, 2)
-  operatingCosts Decimal    @db.Decimal(14, 2)
+  operatingCosts Decimal?   @db.Decimal(14, 2)
   operatingMode  ChargeMode
-  heatingCosts   Decimal    @db.Decimal(14, 2)
+  heatingCosts   Decimal?   @db.Decimal(14, 2)
   heatingMode    ChargeMode
   createdAt      DateTime   @default(now())
 

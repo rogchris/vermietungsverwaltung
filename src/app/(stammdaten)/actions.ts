@@ -13,8 +13,8 @@ import { saveUnit, setUnitArchived } from "@/modules/rental-units/service";
 import { saveRepair } from "@/modules/rental-units/repairs";
 import { tenantInput } from "@/modules/tenants/validation";
 import { anonymizeArchivedTenant, saveTenant, setTenantArchived } from "@/modules/tenants/service";
-import { addRentCondition, createLease, updateLease } from "@/modules/leases/service";
-import { conditionInput, leaseDetails, leaseInput } from "@/modules/leases/validation";
+import { addRentCondition, completeRentCondition, createLease, updateLease } from "@/modules/leases/service";
+import { conditionInput, leaseDetails, leaseInput, unknownCostInput } from "@/modules/leases/validation";
 import type { FormState } from "@/modules/stammdaten/form-state";
 import { MasterDataError } from "@/modules/stammdaten/mutations";
 import { idSchema, versionSchema } from "@/modules/stammdaten/validation";
@@ -179,6 +179,13 @@ export async function addConditionAction(id: string, _: FormState, form: FormDat
   return submit(conditionInput.safeExtend(version.shape), form, async (actor, { version, ...data }) => {
     await addRentCondition(actor, target(id), version, data);
     return `/mietvertraege/${id}?meldung=kondition`;
+  });
+}
+
+export async function completeConditionAction(leaseId: string, conditionId: string, _: FormState, form: FormData) {
+  return submit(unknownCostInput.extend(version.shape), form, async (actor, { version, ...data }) => {
+    await completeRentCondition(actor, target(leaseId), target(conditionId), version, data);
+    return `/mietvertraege/${leaseId}?meldung=gespeichert`;
   });
 }
 

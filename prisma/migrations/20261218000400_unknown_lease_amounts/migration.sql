@@ -1,0 +1,3 @@
+ALTER TABLE "Lease" ALTER COLUMN "deposit" DROP NOT NULL;
+ALTER TABLE "RentCondition" ALTER COLUMN "operatingCosts" DROP NOT NULL;
+ALTER TABLE "RentCondition" ALTER COLUMN "heatingCosts" DROP NOT NULL;

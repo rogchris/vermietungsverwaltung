@@ -7,9 +7,9 @@ const day = z.iso.date();
 const condition = z.strictObject({
   effectiveFrom: day,
   baseRent: money,
-  operatingCosts: money,
+  operatingCosts: money.nullable(),
   operatingMode: z.enum(ChargeMode),
-  heatingCosts: money,
+  heatingCosts: money.nullable(),
   heatingMode: z.enum(ChargeMode),
 });
 
@@ -20,7 +20,7 @@ const lease = z.strictObject({
   receivablesFrom: day,
   rentModel: z.enum(RentModel),
   dueDay: z.number().int().min(1).max(31),
-  deposit: money,
+  deposit: money.nullable(),
   depositTerms: z.string().max(2000),
   terms: z.array(condition).min(1).max(100),
 }).superRefine((value, context) => {
