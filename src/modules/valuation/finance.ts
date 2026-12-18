@@ -1,3 +1,4 @@
+import { draftMonthlyRent } from "@/modules/leases/draft-rent";
 import { Prisma } from "@/generated/prisma/client";
 import { monthlyRent, periodBounds, zero } from "@/modules/finance/calculation";
 import { displayDecimal, propertyTypes } from "@/modules/stammdaten/presentation";
@@ -11,6 +12,8 @@ const include = {
     select: {
       id: true,
       status: true,
+      features: true,
+      leaseDraft: true,
       leases: {
         select: {
           id: true,
@@ -57,7 +60,7 @@ export function stale(on: Date, today: Date) {
   if (anniversary.getUTCMonth() !== on.getUTCMonth()) anniversary.setUTCDate(0);
   return anniversary <= today;
 }
-export function rents(p: Pick<Building, "units" | "purchaseDate">, today: Date) {
+export function rents(p: Pick<Building, "purchaseDate"> & { units: Pick<Building["units"][number], "id" | "status" | "leases">[] }, today: Date) {
   const first = new Date(+yearBefore(today) + 86400000);
   let current = zero,
     historical = zero;
@@ -84,6 +87,29 @@ export function rents(p: Pick<Building, "units" | "purchaseDate">, today: Date) 
   }
   return { rent: missing ? null : current.mul(12), past: gap || !units.length ? null : historical };
 }
+export function provisionalRent(p: Pick<Building, "units">, today: Date) {
+  let total = zero;
+  let usesDraft = false;
+  for (const unit of p.units) {
+    if (unit.status === "ARCHIVED") continue;
+    const active = unit.leases.find((lease) => lease.startsOn <= today && (!lease.endsOn || lease.endsOn >= today));
+    if (active) {
+      const term = active.terms.findLast((condition) => condition.effectiveFrom <= today);
+      if (!term) return null;
+      total = total.plus(term.baseRent);
+      continue;
+    }
+    if (unit.status === "VACANT") continue;
+    if (unit.status === "UNRENTABLE" && /^selbst genutzt(?:[.!;\s]|$)/iu.test(unit.features.trim())) continue;
+    if (unit.status !== "RENTED" || unit.leases.length) return null;
+    const draftRent = draftMonthlyRent(unit.leaseDraft, iso(today));
+    if (draftRent == null) return null;
+    total = total.plus(draftRent);
+    usesDraft = true;
+  }
+  return usesDraft ? total.mul(12) : null;
+}
+
 export function classify(e: Building["expenses"][number]) {
   const last = e.decisions[0];
   if (last) return { amount: last.amount, rule: last.rule, origin: "Manuell", confirmed: last.amount != null };
@@ -94,16 +120,25 @@ export function classify(e: Building["expenses"][number]) {
     confirmed: false,
   };
 }
+export function holdingPeriod(on: Date, purchaseDate: Date | null, purchaseYear: number | null) {
+  // Midyear is a calculation convention for the approximate rate only.
+  if (!purchaseDate && (purchaseYear == null || on.getUTCFullYear() <= purchaseYear)) return null;
+  const from = purchaseDate ?? new Date(Date.UTC(purchaseYear!, 6, 1));
+  const days = (+on - +from) / 86_400_000;
+  return days > 0 ? { days, approximate: !purchaseDate } : null;
+}
+
 export function evaluate(p: Building, all: Series[], today: Date) {
   const valid = p.valuations.filter((v) => !v.retired && v.on <= today);
   const current = valid.at(-1),
     manual = valid.findLast((v) => v.manual);
   const value = current?.amount ?? null,
     price = p.purchasePrice;
-  const base = manual?.on ?? p.purchaseDate;
+  const base = manual?.on ?? p.purchaseDate ?? p.purchaseYear;
   const newer = base && (manual || price?.gt(0)) ? selectSeries(all, p, base, today) : undefined;
   const status = !current ? "Unbewertet" : stale(current.on, today) ? "Veraltet" : "Aktuell";
   const { rent, past } = rents(p, today);
+  const draftRent = rent == null ? provisionalRent(p, today) : null;
   const costs = p.expenses.filter((e) => e.paidOn <= today && (!p.purchaseDate || e.paidOn >= p.purchaseDate));
   const shares = costs.map(classify);
   const pending = shares.filter((x) => x.amount == null).length;
@@ -112,15 +147,15 @@ export function evaluate(p: Building, all: Series[], today: Date) {
   const invested = sum(shares.flatMap((x) => (x.amount ? [x.amount] : [])));
   const total = price && p.purchaseFees ? price.add(p.purchaseFees) : null;
   const change = value && price ? value.sub(price) : null;
-  const days = current && p.purchaseDate ? (+current.on - +p.purchaseDate) / 86400000 : 0;
+  const holding = current ? holdingPeriod(current.on, p.purchaseDate, p.purchaseYear) : null;
   const cagr =
-    value && price?.gt(0) && days > 0 ? value.div(price).pow(new D("365.2425").div(days)).minus(1).mul(100) : null;
+    value && price?.gt(0) && holding ? value.div(price).pow(new D("365.2425").div(holding.days)).minus(1).mul(100) : null;
   const failed = p.valuations.some((v) => v.retired === "INVALID" && !valid.some((w) => +w.on === +v.on));
   const issues = [
     !newer && !current && "Keine geeignete Indexfortschreibung möglich",
     unknown && "Investitionsangaben fehlen",
     !price && "Kaufpreis fehlt",
-    !p.purchaseDate && "Kaufdatum fehlt",
+    !p.purchaseDate && !p.purchaseYear && "Kaufdatum oder Kaufjahr fehlt",
     !p.purchaseFees && "Kaufnebenkosten fehlen",
     !rent && "Mietangaben unvollständig",
     !past && "Miethistorie unvollständig",
@@ -131,7 +166,7 @@ export function evaluate(p: Building, all: Series[], today: Date) {
     !p.builtYear && "Baujahr fehlt",
     !p.heatingType && "Heizung fehlt",
     !p.buildingCondition && "Zustand fehlt",
-    !p.landArea && "Grundstücksfläche fehlt",
+    !p.landArea && p.type !== "CONDOMINIUM" && "Grundstücksfläche fehlt",
   ].filter((x): x is string => typeof x === "string");
   const proof = current?.evidence as { series: Series; scope: string } | null | undefined;
   const history = valid.map((v) => ({
@@ -166,19 +201,25 @@ export function evaluate(p: Building, all: Series[], today: Date) {
       : "–",
     ...(proof
       ? {
-          Berechnungsgrundlage: proof.series.points
-            .map((x) => x.period + " = " + x.value.toLocaleString("de-DE", { maximumFractionDigits: 8 }))
-            .join(" → "),
+          Berechnungsgrundlage:
+            (proof.series.points.length === 5 ? "Basis: Jahresmittel aus vier Quartalen · " : "") +
+            proof.series.points
+              .map((x) => x.period + " = " + x.value.toLocaleString("de-DE", { maximumFractionDigits: 8 }))
+              .join(" → "),
           Quellenlink: proof.series.url,
         }
       : {}),
     Kaufpreis: eur(price),
-    Kaufdatum: p.purchaseDate ? iso(p.purchaseDate) : "–",
+    Kaufdatum: p.purchaseDate
+      ? iso(p.purchaseDate)
+      : p.purchaseYear
+        ? String(p.purchaseYear) + " (nur Jahr bekannt)"
+        : "–",
     Kaufnebenkosten: eur(p.purchaseFees),
     Anschaffungskosten: eur(total),
     Wertzuwachs: eur(change),
     Wertentwicklung: percent(change && price ? ratio(change, price) : null),
-    CAGR: percent(cagr),
+    CAGR: percent(cagr) + (cagr && holding?.approximate ? " · ca. (Kaufjahr, Jahresmitte)" : ""),
     Investitionen: eur(unknown ? null : invested) + (pending ? " · vorläufig" : ""),
     "Bereinigter Wertzuwachs":
       eur(!unknown && value && total ? value.minus(total).minus(invested) : null) + (pending ? " · vorläufig" : ""),
@@ -190,6 +231,12 @@ export function evaluate(p: Building, all: Series[], today: Date) {
           : "Betrag unbekannt")
       : "Keine offenen Zuordnungen",
     Jahresnettokaltmiete: eur(rent),
+    ...(draftRent == null ? {} : {
+      "Jahresnettokaltmiete · vorläufig": eur(draftRent),
+      "Bruttorendite Kaufpreis · vorläufig": percent(price ? ratio(draftRent, price) : null),
+      "Bruttorendite Marktwert · vorläufig": percent(value ? ratio(draftRent, value) : null),
+      "Grundlage der vorläufigen Rendite": "Bekannte Entwurfs- und Vertragsmieten zum Auswertungstag × 12. Offene Vertragsangaben bitte prüfen.",
+    }),
     "Jahressollmiete (12 Monate)": eur(past),
     "Bruttorendite Kaufpreis": percent(rent && price ? ratio(rent, price) : null),
     "Bruttorendite Marktwert": percent(rent && value ? ratio(rent, value) : null),
@@ -210,6 +257,7 @@ export function evaluate(p: Building, all: Series[], today: Date) {
     value,
     price,
     rent,
+    draftRent,
     past,
     status,
     issues,
@@ -232,7 +280,7 @@ export function evaluate(p: Building, all: Series[], today: Date) {
 }
 const isoQuarter = (d: Date) => d.getUTCFullYear() + "-Q" + (1 + Math.floor(d.getUTCMonth() / 3));
 type Entry = ReturnType<typeof evaluate>;
-export function portfolio(items: Pick<Entry, "price" | "rent" | "past" | "value" | "status" | "issues">[]) {
+export function portfolio(items: (Pick<Entry, "price" | "rent" | "past" | "value" | "status" | "issues"> & Partial<Pick<Entry, "draftRent">>)[]) {
   const rows: Record<string, string> = {};
   const n = items.length,
     valued = items.filter((x) => x.value),
@@ -261,6 +309,16 @@ export function portfolio(items: Pick<Entry, "price" | "rent" | "past" | "value"
     const group = items.filter((x) => x.rent && x[key]);
     rows["Bruttorendite " + label] =
       percent(ratio(sum(group.map((x) => x.rent!)), sum(group.map((x) => x[key]!)))) + coverage(group.length);
+    const provisional = items.flatMap((item) => {
+      const rent = item.rent ?? item.draftRent;
+      const base = item[key];
+      return rent != null && base?.gt(0) ? [{ rent, base, draft: item.rent == null }] : [];
+    });
+    if (provisional.some((item) => item.draft)) {
+      rows["Bruttorendite " + label + " · vorläufig"] =
+        percent(ratio(sum(provisional.map((item) => item.rent)), sum(provisional.map((item) => item.base)))) +
+        coverage(provisional.length) + " · inklusive Entwürfen";
+    }
   }
   if (valued.length) {
     total("value", valued.length < n ? "Teilportfoliowert" : "Portfoliowert");

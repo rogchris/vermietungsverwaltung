@@ -68,7 +68,10 @@ export async function processNextReport(render: (html: string) => Promise<Uint8A
     if (job.type === "BANK_PACKAGE") {
       const snapshot = await db.bankSnapshot.findUniqueOrThrow({ where: { jobId: job.id } });
       packageData = bankPayload(snapshot);
-      html = renderBankPackageV1(packageData, snapshot.version);
+      const valuation = job.valuationSnapshot;
+      const hasPortfolioAppendix = valuation != null && typeof valuation === "object" &&
+        !Array.isArray(valuation) && valuation.scope === "Portfolio";
+      html = renderBankPackageV1(packageData, snapshot.version, hasPortfolioAppendix);
       if(job.valuationSnapshot) html=renderValuation(job.valuationSnapshot,html);
     } else if(job.type==="VALUATION"){
       html=renderValuation(job.valuationSnapshot);

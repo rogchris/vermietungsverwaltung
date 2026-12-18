@@ -20,13 +20,30 @@ const configuration = z
     );
   });
 export type Usage = { input?: number; output?: number; cost?: number };
-type Result<T> =
-  { status: "ok"; value: T; usage: Usage } | { status: "disabled" | "timeout" | "limited" | "invalid" | "unavailable" };
+export type AIFailure =
+  | "disabled"
+  | "timeout"
+  | "limited"
+  | "invalid"
+  | "unavailable"
+  | "unauthorized"
+  | "rejected"
+  | "provider-error"
+  | "output-limit"
+  | "input-limit";
+type Result<T> = { status: "ok"; value: T; usage: Usage } | { status: AIFailure };
 export interface AI {
   generate<T>(prompt: string, schema: z.ZodType<T>, format: "text" | "json"): Promise<Result<T>>;
 }
 const response = z.object({
-  choices: z.array(z.object({ message: z.object({ content: z.string().max(24000) }) })).min(1),
+  choices: z
+    .array(
+      z.object({
+        finish_reason: z.string().optional(),
+        message: z.object({ content: z.string().max(24000).nullable().optional() }),
+      }),
+    )
+    .min(1),
   usage: z
     .object({
       prompt_tokens: z.int().nonnegative().optional(),
@@ -42,7 +59,7 @@ export function provider(env: Record<string, string | undefined> = process.env, 
   const c = config.data;
   return {
     async generate<T>(prompt: string, schema: z.ZodType<T>, format: "text" | "json"): Promise<Result<T>> {
-      if (prompt.length > 8000) return { status: "limited" };
+      if (prompt.length > 8000) return { status: "input-limit" };
       const signal = AbortSignal.timeout(c.AI_TIMEOUT_MS);
       try {
         const r = await request(c.AI_BASE_URL.replace(/\/$/, "") + "/chat/completions", {
@@ -58,11 +75,17 @@ export function provider(env: Record<string, string | undefined> = process.env, 
             ...(format === "json" ? { response_format: { type: "json_object" } } : {}),
           }),
         });
-        if (!r.ok) return { status: r.status === 429 ? "limited" : "unavailable" };
-        const body = response.safeParse(await r.json());
+        if (r.status === 429) return { status: "limited" };
+        if (r.status === 401 || r.status === 403) return { status: "unauthorized" };
+        if (r.status >= 500) return { status: "provider-error" };
+        if (!r.ok) return { status: "rejected" };
+        const body = response.safeParse(await r.json().catch(() => undefined));
+        if (signal.aborted) return { status: "timeout" };
         if (!body.success) return { status: "invalid" };
         const { choices, usage } = body.data;
+        if (choices[0].finish_reason === "length") return { status: "output-limit" };
         const text = choices[0].message.content;
+        if (typeof text !== "string") return { status: "invalid" };
         let value: unknown = text;
         if (format === "json") {
           try {

@@ -20,6 +20,13 @@ export const change = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("details"),
     none: z.literal("on").optional(),
+    purchaseYear: optional(
+      z
+        .string()
+        .regex(/^\d{4}$/)
+        .transform(Number)
+        .pipe(z.int().min(1900).max(berlinToday().getUTCFullYear())),
+    ).optional(),
     fees: optional(money),
     condition: optionalText(120),
     heating: optionalText(120),
@@ -55,7 +62,7 @@ export async function applyRevision(
   input: Change,
   all: Series[],
   warning = "",
-) {
+): Promise<string> {
   const p = await tx.property.findFirstOrThrow({ where: { id: propertyId, archivedAt: null } });
   const log = (target: string, id: string) => audit(tx, actor, "valuation." + input.kind, target, id);
   if (input.kind === "details") {
@@ -64,6 +71,7 @@ export async function applyRevision(
         where: { id: propertyId, version: input.version },
         data: {
           noInvestmentsConfirmed: !!input.none,
+          purchaseYear: input.purchaseYear,
           purchaseFees: input.fees,
           buildingCondition: input.condition,
           heatingType: input.heating,
@@ -72,7 +80,7 @@ export async function applyRevision(
       }),
     );
     await log("Property", propertyId);
-    return "";
+    return applyRevision(tx, actor, propertyId, { kind: "refresh" }, all, warning);
   }
   if (input.kind === "expense") {
     const row = await tx.expense.findFirstOrThrow({
@@ -126,10 +134,14 @@ export async function applyRevision(
     }
   }
   manual.sort((a, b) => +a.on - +b.on);
+  const purchaseBasis = p.purchaseDate ?? p.purchaseYear;
+  const basisKey = (on: Date | number) => (typeof on === "number" ? String(on) : iso(on));
   const basis = (on: Date) =>
     manual.findLast((v) => v.on <= on) ??
-    (p.purchaseDate && p.purchasePrice?.gt(0) && p.purchaseDate <= on
-      ? { id: null, amount: p.purchasePrice, on: p.purchaseDate }
+    (purchaseBasis &&
+    p.purchasePrice?.gt(0) &&
+    (typeof purchaseBasis === "number" ? on.getUTCFullYear() > purchaseBasis : purchaseBasis <= on)
+      ? { id: null, amount: p.purchasePrice, on: purchaseBasis }
       : null);
   // Retain the exact source points for historical recomputation, even after cache expiry.
   const stored: Series[] = [];
@@ -151,7 +163,7 @@ export async function applyRevision(
       !v.retired &&
       base &&
       base.id === v.basisId &&
-      proof?.base === iso(base.on) &&
+      proof?.base === basisKey(base.on) &&
       proof.amount === base.amount.toString() &&
       proof.type === p.type &&
       proof.postalCode === p.postalCode &&
@@ -186,15 +198,15 @@ export async function applyRevision(
     }
     const s = hit.series;
     const evidence = {
-      base: iso(base.on),
+      base: basisKey(base.on),
       amount: base.amount.toString(),
       type: p.type,
       postalCode: p.postalCode,
       state: p.state,
       scope: hit.scope,
-      series: { ...s, points: [hit.first, hit.last] },
+      series: { ...s, points: [...hit.basisPoints, hit.last] },
     };
-    const amount = indexed(base.amount, hit.first.value, hit.last.value);
+    const amount = indexed(base.amount, hit.baseIndex, hit.last.value);
     if (old && old.basisId === base.id && old.amount.equals(amount) && isDeepStrictEqual(old.evidence, evidence))
       continue;
     if (old) await retire(old.id, "REPLACED");

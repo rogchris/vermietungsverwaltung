@@ -72,6 +72,9 @@ export default async function BankPackagePage({ params, searchParams }: DetailPr
       <p className="text-sm text-muted-foreground">Deckblatt, Inhaltsverzeichnis und Anlagenprüfung sind fest enthalten. Mit jeder neuen Version wird der aktuelle Stand eingefroren. Ordne Nachweise nur den Angaben zu, die sie tatsächlich belegen.</p>
       <MasterForm action={queueBankPackage.bind(null, id)} hidden={{ id: crypto.randomUUID() }} submit="Bankmappe erstellen"
         fields={[
+          ...(!project.acquiredPropertyId ? [{ name: "includePortfolio", label: "Anlage zur Bankmappe", type: "checkboxes" as const,
+            options: [{ value: "yes", label: "Bestandsbericht als Anlage hinzufügen" }],
+            hint: "Alle aktiven Bestandsimmobilien zum Zeitpunkt des Auftrags. Renditen aus Mietvertragsentwürfen sind als vorläufig gekennzeichnet." }] : []),
           { name: "sections", label: "Kapitel", type: "checkboxes", checkedValues: checked, options: checked.map((key) => ({ value: key, label: bankSections[key] })) },
           ...evidenceKeys.map((key) => ({ name: "evidence_" + key, label: evidenceTypes[key], type: "select" as const,
             options: [{ value: "", label: "Fehlt / nicht zugeordnet" }, ...files.map((file) => ({ value: file.id, label: file.filename }))] })),

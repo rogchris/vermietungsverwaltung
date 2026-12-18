@@ -150,19 +150,29 @@ type Location = Pick<Property, "type" | "postalCode" | "state">;
 export function endOf(q: string) {
   return new Date(Date.UTC(+q.slice(0, 4), Number(q.at(-1)) * 3, 0));
 }
-export function selectSeries(all: Series[], p: Location, base: Date, until = berlinToday(), exact = false) {
+export function selectSeries(all: Series[], p: Location, base: Date | number, until = berlinToday(), exact = false) {
   const rank = (s: Series) => (s.prefix ? 0 : s.state ? 1 : s.type ? 2 : 3);
   for (const s of [...all].sort((a, b) => rank(a) - rank(b) || (b.prefix?.length ?? 0) - (a.prefix?.length ?? 0))) {
     if (s.type ? s.type !== p.type : !["SINGLE_FAMILY", "CONDOMINIUM"].includes(p.type)) continue;
     if ((s.prefix && !p.postalCode.startsWith(s.prefix)) || (s.state && s.state !== p.state)) continue;
-    const first = s.points.find((x) => x.period === quarter(base));
+    const cutoff = typeof base === "number" ? base + "-Q4" : quarter(base);
+    const basisPoints =
+      typeof base === "number"
+        ? s.points.filter((x) => x.period.startsWith(base + "-Q")).sort((a, b) => a.period.localeCompare(b.period))
+        : s.points.filter((x) => x.period === cutoff);
+    if (basisPoints.length !== (typeof base === "number" ? 4 : 1)) continue;
+    const baseIndex = basisPoints
+      .reduce((total, x) => total.add(x.value), new Prisma.Decimal(0))
+      .div(basisPoints.length);
     const last = s.points
-      .filter((x) => endOf(x.period) <= until && x.period > quarter(base) && (!exact || +endOf(x.period) === +until))
+      .filter((x) => endOf(x.period) <= until && x.period > cutoff && (!exact || +endOf(x.period) === +until))
       .sort((a, b) => b.period.localeCompare(a.period))[0];
-    if (first && last)
+    if (last)
       return {
         series: s,
-        first,
+        first: basisPoints[0],
+        basisPoints,
+        baseIndex,
         last,
         source: s.source,
         url: s.url,
@@ -176,5 +186,5 @@ export function selectSeries(all: Series[], p: Location, base: Date, until = ber
       };
   }
 }
-export const indexed = (amount: Prisma.Decimal, first: number, last: number) =>
+export const indexed = (amount: Prisma.Decimal, first: Prisma.Decimal | number, last: number) =>
   amount.mul(last).div(first).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
