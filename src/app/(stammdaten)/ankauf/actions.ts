@@ -3,13 +3,14 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { currentSession } from "@/modules/authentication/access";
-import { allowsAccess } from "@/modules/authentication/policy";
 import type { FormState } from "@/modules/stammdaten/form-state";
 import { idSchema, versionSchema } from "@/modules/stammdaten/validation";
 import { MasterDataError } from "@/modules/stammdaten/mutations";
 import { acquireInput, loanInput, projectInput, scenarioInput } from "@/modules/acquisition/validation";
 import { archiveLoan, convertProject, saveLoan, saveProject, saveScenario } from "@/modules/acquisition/service";
+import { saveCandidate, takeoverCandidate } from "@/modules/portfolio-transfer/candidate-service";
+import { currentSession } from "@/modules/authentication/access";
+import { allowsAccess } from "@/modules/authentication/policy";
 
 const version = z.object({ version: versionSchema });
 
@@ -73,4 +74,39 @@ export async function archiveLoanAction(projectId: string, id: string, _: FormSt
     const kind = await archiveLoan(actor, target(projectId), target(id), version);
     return `/ankauf/${projectId}?szenario=${kind}&meldung=gespeichert`;
   });
+}
+
+export async function importCandidateAction(form: FormData): Promise<void> {
+  const session = await currentSession();
+  if (!session || !allowsAccess(session, true)) redirect("/ankauf/kandidaten?fehler=zugriff");
+  const file = form.get("candidate");
+  if (!(file instanceof File) || file.size < 1 || file.size > 512_000) redirect("/ankauf/kandidaten?fehler=datei");
+  let id: string;
+  try {
+    const value: unknown = JSON.parse(await file.text());
+    id = await saveCandidate(session.user.id, value);
+  } catch {
+    redirect("/ankauf/kandidaten?fehler=format");
+  }
+  redirect("/ankauf/kandidaten/" + id + "?meldung=importiert");
+}
+
+export async function takeoverCandidateAction(form: FormData): Promise<void> {
+  const session = await currentSession();
+  if (!session || !allowsAccess(session, true)) redirect("/ankauf?kandidatenfehler=zugriff");
+  const schema = z.object({
+    candidateId: z.uuid(), name: z.string().trim().min(1).max(120), street: z.string().trim().min(1).max(120),
+    houseNumber: z.string().trim().min(1).max(20), postalCode: z.string().trim().regex(/^\d{5}$/),
+    type: z.enum(["SINGLE_FAMILY", "MULTI_FAMILY", "CONDOMINIUM", "MIXED_USE", "OTHER"]),
+    expectedAnnualRent: z.string().regex(/^\d{1,12}(?:[.,]\d{1,2})?$/),
+  });
+  const parsed = schema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) redirect("/ankauf/kandidaten/" + encodeURIComponent(String(form.get("candidateId"))) + "?fehler=pflichtangaben");
+  try {
+    const input = { ...parsed.data, expectedAnnualRent: parsed.data.expectedAnnualRent.replace(",", ".") };
+    await takeoverCandidate(session.user.id, input);
+  } catch {
+    redirect("/ankauf/kandidaten/" + parsed.data.candidateId + "?fehler=uebernahme");
+  }
+  redirect("/ankauf/kandidaten/" + parsed.data.candidateId + "?uebernommen=1");
 }

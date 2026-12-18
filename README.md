@@ -7,6 +7,8 @@
 
 # Vermietungsverwaltung
 
+Der lokale Datenaustausch mit ImmoRadar und die Versionierung beider JSON-Formate sind in [docs/IMMORADAR_TRANSFER.md](docs/IMMORADAR_TRANSFER.md) beschrieben.
+
 Vermietungsverwaltung is a web app for managing rental contracts, monthly charges, payments and related documents. **The application interface is in German.** The [synthetic demo](docs/DEMO.md) follows a €900 monthly charge, a €600 payment and the €300 balance through to a PDF report.
 
 **[Run the demo locally with synthetic data](docs/DEMO.md)**
