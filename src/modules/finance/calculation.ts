@@ -13,9 +13,9 @@ export function periodBounds(period: Date, months = 1) {
 
 type Term = { effectiveFrom: Date; baseRent: Prisma.Decimal; operatingCosts: Prisma.Decimal; heatingCosts: Prisma.Decimal };
 
-export function monthlyRent(lease: { startsOn: Date; endsOn: Date | null; dueDay: number; terms: Term[] }, period: Date) {
+export function monthlyRent(lease: { startsOn: Date; endsOn: Date | null; receivablesFrom?: Date | null; dueDay: number; terms: Term[] }, period: Date) {
   const { start, end } = periodBounds(period);
-  const first = Math.max(+start, +lease.startsOn);
+  const first = Math.max(+start, +lease.startsOn, +(lease.receivablesFrom ?? lease.startsOn));
   const last = Math.min(+end, lease.endsOn ? +lease.endsOn + day : +end);
   if (first >= last) return null;
   const terms = [...lease.terms].sort((a, b) => +a.effectiveFrom - +b.effectiveFrom);

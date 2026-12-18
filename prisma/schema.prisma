@@ -27,6 +27,7 @@ model User {
   twoFactors       TwoFactor[]
   audits           AuditEvent[]
   reportJobs       ReportJob[]
+  portfolioImports PortfolioImport[]
 }
 
 model Session {
@@ -283,6 +284,7 @@ model Lease {
   unitId         String
   unit           RentalUnit            @relation(fields: [unitId], references: [id], onDelete: Restrict)
   startsOn       DateTime              @db.Date
+  receivablesFrom DateTime?             @db.Date
   endsOn         DateTime?             @db.Date
   rentModel      RentModel
   dueDay         Int
@@ -570,6 +572,19 @@ model AcquisitionCandidate {
   updatedAt DateTime @updatedAt
 
   @@index([updatedAt])
+}
+
+model PortfolioImport {
+  importId      String   @id
+  payloadHash   String
+  actorId       String
+  actor         User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  propertyCount Int
+  leaseCount    Int
+  valuationCount Int
+  createdAt     DateTime @default(now())
+
+  @@index([actorId, createdAt])
 }
 
 model AcquisitionScenario {

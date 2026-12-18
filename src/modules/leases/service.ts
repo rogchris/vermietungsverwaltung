@@ -69,26 +69,33 @@ async function writeLease<T>(operation: (tx: Prisma.TransactionClient) => Promis
   }
 }
 
-export function createLease(actor: string, unitId: string, id: string, data: LeaseInput) {
+export async function createLeaseInTransaction(
+  tx: Prisma.TransactionClient, actor: string, unitId: string, id: string, data: LeaseInput, receivablesFrom: Date | null = null,
+) {
   const { tenantIds, startsOn, baseRent, operatingCosts, operatingMode, heatingCosts, heatingMode, ...details } = data;
-  return writeLease(async (tx) => {
-    const unit = await tx.rentalUnit.findFirst({
-      where: { id: unitId, status: { not: "ARCHIVED" }, property: { archivedAt: null } }, select: { id: true },
-    });
-    if (!unit) throw new MasterDataError("Die Einheit ist archiviert oder nicht verfügbar.");
-    if (await tx.tenant.count({ where: { id: { in: tenantIds }, archivedAt: null } }) !== tenantIds.length) {
-      throw new MasterDataError("Mindestens eine Vertragspartei ist archiviert oder nicht verfügbar.");
-    }
-    await rejectOverlap(tx, unitId, id, startsOn, details.endsOn);
-    await tx.lease.create({
-      data: {
-        id, unitId, startsOn, ...details,
-        tenants: { createMany: { data: tenantIds.map((tenantId) => ({ tenantId })) } },
-        terms: { create: { effectiveFrom: startsOn, baseRent, operatingCosts, operatingMode, heatingCosts, heatingMode } },
-      },
-    });
-    await audit(tx, actor, "lease.created", "Lease", id);
+  if (receivablesFrom && (receivablesFrom < startsOn || (details.endsOn && receivablesFrom > details.endsOn))) {
+    throw new MasterDataError("Der Forderungsbeginn muss innerhalb der Vertragslaufzeit liegen.");
+  }
+  const unit = await tx.rentalUnit.findFirst({
+    where: { id: unitId, status: { not: "ARCHIVED" }, property: { archivedAt: null } }, select: { id: true },
   });
+  if (!unit) throw new MasterDataError("Die Einheit ist archiviert oder nicht verfügbar.");
+  if (await tx.tenant.count({ where: { id: { in: tenantIds }, archivedAt: null } }) !== tenantIds.length) {
+    throw new MasterDataError("Mindestens eine Vertragspartei ist archiviert oder nicht verfügbar.");
+  }
+  await rejectOverlap(tx, unitId, id, startsOn, details.endsOn);
+  await tx.lease.create({
+    data: {
+      id, unitId, startsOn, receivablesFrom, ...details,
+      tenants: { createMany: { data: tenantIds.map((tenantId) => ({ tenantId })) } },
+      terms: { create: { effectiveFrom: startsOn, baseRent, operatingCosts, operatingMode, heatingCosts, heatingMode } },
+    },
+  });
+  await audit(tx, actor, "lease.created", "Lease", id);
+}
+
+export function createLease(actor: string, unitId: string, id: string, data: LeaseInput) {
+  return writeLease((tx) => createLeaseInTransaction(tx, actor, unitId, id, data));
 }
 
 async function writableLease(tx: Prisma.TransactionClient, id: string, version: number) {
@@ -115,18 +122,20 @@ export function updateLease(actor: string, id: string, version: number, data: Le
   });
 }
 
+export async function addRentConditionInTransaction(tx: Prisma.TransactionClient, actor: string, id: string, version: number, data: ConditionInput) {
+  const lease = await writableLease(tx, id, version);
+  const latest = lease.terms[0]?.effectiveFrom;
+  if (data.effectiveFrom < lease.startsOn || (latest && data.effectiveFrom <= latest)) {
+    throw new MasterDataError("Das Datum muss nach der letzten Mietkondition liegen.");
+  }
+  if (lease.endsOn && data.effectiveFrom > lease.endsOn) {
+    throw new MasterDataError("Das Datum liegt nach dem Vertragsende.");
+  }
+  ensureVersion(await tx.lease.updateMany({ where: { id, version }, data: { version: { increment: 1 } } }));
+  const condition = await tx.rentCondition.create({ data: { leaseId: id, ...data }, select: { id: true } });
+  await audit(tx, actor, "lease.condition_added", "RentCondition", condition.id);
+}
+
 export function addRentCondition(actor: string, id: string, version: number, data: ConditionInput) {
-  return writeMasterData(async (tx) => {
-    const lease = await writableLease(tx, id, version);
-    const latest = lease.terms[0]?.effectiveFrom;
-    if (data.effectiveFrom < lease.startsOn || (latest && data.effectiveFrom <= latest)) {
-      throw new MasterDataError("Das Datum muss nach der letzten Mietkondition liegen.");
-    }
-    if (lease.endsOn && data.effectiveFrom > lease.endsOn) {
-      throw new MasterDataError("Das Datum liegt nach dem Vertragsende.");
-    }
-    ensureVersion(await tx.lease.updateMany({ where: { id, version }, data: { version: { increment: 1 } } }));
-    const condition = await tx.rentCondition.create({ data: { leaseId: id, ...data }, select: { id: true } });
-    await audit(tx, actor, "lease.condition_added", "RentCondition", condition.id);
-  });
+  return writeMasterData((tx) => addRentConditionInTransaction(tx, actor, id, version, data));
 }
