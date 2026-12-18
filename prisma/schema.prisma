@@ -146,6 +146,8 @@ enum ChargeMode {
 }
 
 model Property {
+  bankFinancing Json?
+  purchaseYear Int?
   noInvestmentsConfirmed Boolean             @default(false)
   purchaseFees           Decimal?            @db.Decimal(16, 2)
   buildingCondition      String?
@@ -183,6 +185,7 @@ model Property {
 }
 
 model RentalUnit {
+  leaseDraft Json?
   id            String     @id @default(uuid())
   propertyId    String
   property      Property   @relation(fields: [propertyId], references: [id], onDelete: Restrict)
@@ -552,8 +555,21 @@ model AcquisitionProject {
   documents          Document[]
 
   bankSnapshots BankSnapshot[]
+  importedCandidate AcquisitionCandidate?
 
   @@index([convertedAt, name])
+}
+
+model AcquisitionCandidate {
+  candidateId String @id
+  version Int @default(1)
+  payload Json
+  projectId String? @unique
+  project AcquisitionProject? @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([updatedAt])
 }
 
 model AcquisitionScenario {
