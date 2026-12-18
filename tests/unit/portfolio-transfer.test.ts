@@ -29,6 +29,11 @@ it("applies the configurable rent loss rate only to gross rent pools", () => {
   expect(buildPortfolioSummary([netRent], today, d("10")).monthly_surplus).toBe("400.00");
 });
 
+it("subtracts the default 4% rent loss before owner costs and payment", () => {
+  const result = buildPortfolioSummary([property({ version: 2, balance: "100000.00", monthlyPayment: "500.00", monthlyOwnerCosts: "100.00", rentIsNet: false })], today);
+  expect(result.monthly_surplus).toBe("360.00");
+});
+
 it("does not subtract monthly costs a second time for net rent pools", () => {
   const result = buildPortfolioSummary([property({ version: 2, balance: "100000.00", monthlyPayment: "600.00", monthlyOwnerCosts: null, rentIsNet: true })], today);
   expect(result.complete).toBe(true);
