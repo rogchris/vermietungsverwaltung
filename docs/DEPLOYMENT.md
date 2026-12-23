@@ -12,6 +12,10 @@ Zielsystem ist Ubuntu 24.04 LTS mit Docker Engine und Compose. `compose.producti
 6. Mit `dc build` Images bauen. Mit `dc up -d` starten und `dc ps -a`, `dc logs migrate` sowie den HTTPS-Healthcheck prüfen. Der Migrationsdienst muss erfolgreich beendet sein. ClamAV lädt beim Erststart Signaturen. Bis der Scanner bereit ist, werden Uploads abgelehnt.
 7. Einmaliges Administratorkonto interaktiv mit `dc run --rm --no-deps migrate node --import tsx scripts/create-admin.ts` einrichten. Anschließend im Browser anmelden und MFA samt Wiederherstellungscodes einrichten. Die Abnahmetests verwenden eigene temporäre Konten.
 
+## Passwort vergessen
+
+Mit `dc run --rm --no-deps migrate node --import tsx scripts/reset-password.ts` setzt eine Person mit Serverzugang das Passwort eines bestehenden Kontos interaktiv neu. Lokal steht dafür `npm run admin:reset-password` bereit. Der Befehl beendet alle Sitzungen des Kontos und schreibt ein Auditereignis. Der zweite Faktor und die Wiederherstellungscodes bleiben unverändert und werden bei der nächsten Anmeldung weiterhin verlangt. Vor dem Zurücksetzen die Identität der anfragenden Person prüfen.
+
 ## Betrieb und Updates
 
 - `infra/monitor.sh` prüft PostgreSQL über die App, den Worker-Heartbeat, Jobstatus und Speicherplatz. Den Befehl unter systemd oder einem vorhandenen Monitoring ausführen und Fehler sowie einen ausbleibenden Backup-Lauf alarmieren. Die Dienste besitzen Healthchecks beziehungsweise Neustartregeln. Die JSON-Logs rotieren pro Dienst mit 10 MiB und fünf Dateien. Caddy-Zugriffslogs sind standardmäßig aus.
