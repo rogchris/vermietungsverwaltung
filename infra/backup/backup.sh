@@ -4,6 +4,10 @@ umask 077
 : "${RESTIC_REPOSITORY:?RESTIC_REPOSITORY fehlt}"
 : "${RESTIC_PASSWORD_FILE:?RESTIC_PASSWORD_FILE fehlt}"
 : "${VERMIETUNG_PROJECT_DIR:?VERMIETUNG_PROJECT_DIR fehlt}"
+if [[ "$(restic backup --help)" != *--stdin-from-command* ]]; then
+  echo "Restic ab Version 0.17 ist erforderlich. Gefunden: $(restic version)" >&2
+  exit 2
+fi
 cd "$VERMIETUNG_PROJECT_DIR"
 compose=(docker compose --env-file .env.production -f compose.production.yaml)
 stage="$(mktemp -d)"
