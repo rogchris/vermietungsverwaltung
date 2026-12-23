@@ -30,7 +30,7 @@ Lokal wurden Compose-Start, Migrationen, MFA, Upload, PDF-Erzeugung, Passwort-Re
 ## 4. Backup und Restore
 
 - [ ] `restic version` zeigt mindestens 0.17. Das externe Ziel ist eingerichtet.
-- [ ] Restic-Schlüssel und `BETTER_AUTH_SECRET` liegen getrennt vom Server und vom Backupziel.
+- [ ] Kopien des Restic-Schlüssels und von `BETTER_AUTH_SECRET` sind zusätzlich außerhalb von Server und Backupziel sicher hinterlegt.
 - [ ] Erster manueller Lauf von `backup.sh` und `verify.sh` erfolgreich, Timer aktiviert und ein automatischer Lauf geprüft.
 - [ ] Restore vom externen Ziel in ein getrenntes Projekt durchgeführt, Dateiprüfung endet mit Exit 0, Salden stichprobenartig verglichen. Vorgehen: [Backup und Restore](BACKUP_RESTORE.md#wiederherstellen).
 - [ ] Dauer des Restores notiert.
