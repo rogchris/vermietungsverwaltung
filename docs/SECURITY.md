@@ -5,7 +5,8 @@
 - Better Auth prüft die Herkunft von Authentifizierungsanfragen. Authentifizierungsantworten erhalten `Cache-Control: private, no-store`. Bei HTTPS setzt Better Auth sichere Cookies. Sitzungskopien im Cookie-Cache sind deaktiviert.
 - Anmelde- und MFA-Anfragen werden in PostgreSQL begrenzt. Lokal teilen Clients einen Grenzwert. Für eine spätere Proxy-Konfiguration darf die Anwendung ausschließlich eine vom vertrauenswürdigen Proxy gesetzte Client-IP verwenden.
 - Wiederherstellungscodes sind verschlüsselt gespeichert und einmalig nutzbar. Neue Codes ersetzen die bisherigen. Eine Änderung des Passworts über die Oberfläche widerruft andere Sitzungen und führt zur erneuten Anmeldung.
-- Die Erstinstallation, erfolgreich erzeugte MFA-Sitzungen und Änderungen der Kontosicherheit werden im Auditprotokoll erfasst. Es speichert Ereignis und Benutzerreferenz ohne Passwörter, Tokens oder Dokumenteninhalte.
+- Ein vergessenes Passwort lässt sich nur über einen interaktiven Terminalbefehl auf dem Server zurücksetzen. Der Befehl widerruft alle Sitzungen und offenen Faktorbestätigungen des Kontos. Der zweite Faktor bleibt bestehen. Eine Rücksetzung über die Weboberfläche gibt es nicht. [Ablauf](DEPLOYMENT.md#passwort-vergessen)
+- Die Erstinstallation, Passwortrücksetzungen, erfolgreich erzeugte MFA-Sitzungen und Änderungen der Kontosicherheit werden im Auditprotokoll erfasst. Es speichert Ereignis und Benutzerreferenz ohne Passwörter, Tokens oder Dokumenteninhalte.
 - Die Produktionskonfiguration trennt Anwendungs- und Migrationsrolle. ClamAV ist dort für Uploads vorgeschrieben. Monitoring und Backup sind in der Betriebsdokumentation beschrieben.
 
 ## Browser-Schutz

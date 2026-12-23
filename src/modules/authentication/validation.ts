@@ -9,4 +9,6 @@ export const adminInput = z.object({
   password: newPasswordSchema,
 }).strict();
 
+export const passwordResetInput = adminInput.omit({ name: true });
+
 export const mfaVerificationPaths = new Set(["/two-factor/verify-totp", "/two-factor/verify-backup-code"]);
