@@ -120,6 +120,12 @@ export async function Valuation({
                         checkedValues: p.noInvestmentsConfirmed ? ["on"] : [],
                       },
                       {
+                        name: "purchaseYear",
+                        label: "Kaufjahr bei unbekanntem Kaufdatum",
+                        type: "integer",
+                        value: p.purchaseYear?.toString(),
+                      },
+                      {
                         name: "fees",
                         label: "Kaufnebenkosten (€)",
                         type: "decimal",

@@ -1,8 +1,9 @@
 import type { z } from "zod";
+import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/lib/db";
 import { berlinToday, unexpiredLeaseOn } from "../stammdaten/calendar";
 import { audit, ensureVersion, MasterDataError, writeMasterData } from "../stammdaten/mutations";
-import type { tenantInput } from "./validation";
+import { tenantInput } from "./validation";
 
 type TenantInput = z.output<typeof tenantInput>;
 
@@ -40,17 +41,27 @@ export function tenantOptions() {
   });
 }
 
-export function saveTenant(actor: string, id: string, data: TenantInput, version?: number) {
-  return writeMasterData(async (tx) => {
-    if (version === undefined) {
-      await tx.tenant.create({ data: { id, ...data } });
-    } else {
-      ensureVersion(await tx.tenant.updateMany({
-        where: { id, version, archivedAt: null }, data: { ...data, version: { increment: 1 } },
-      }));
-    }
-    await audit(tx, actor, version === undefined ? "tenant.created" : "tenant.updated", "Tenant", id);
+export async function saveTenantInTransaction(tx: Prisma.TransactionClient, actor: string, id: string, data: TenantInput, version?: number) {
+  if (version === undefined) {
+    await tx.tenant.create({ data: { id, ...data } });
+  } else {
+    ensureVersion(await tx.tenant.updateMany({
+      where: { id, version, archivedAt: null }, data: { ...data, version: { increment: 1 } },
+    }));
+  }
+  await audit(tx, actor, version === undefined ? "tenant.created" : "tenant.updated", "Tenant", id);
+}
+
+export function createPlaceholderTenantInTransaction(tx: Prisma.TransactionClient, actor: string, id: string, lastName: string) {
+  const data = tenantInput.parse({
+    firstName: "Mieter", lastName, street: "Nicht angegeben", houseNumber: "-", postalCode: "00000",
+    city: "Nicht angegeben", countryCode: "DE", phone: "", email: "",
   });
+  return saveTenantInTransaction(tx, actor, id, data);
+}
+
+export function saveTenant(actor: string, id: string, data: TenantInput, version?: number) {
+  return writeMasterData((tx) => saveTenantInTransaction(tx, actor, id, data, version));
 }
 
 export function setTenantArchived(actor: string, id: string, version: number, archived: boolean) {

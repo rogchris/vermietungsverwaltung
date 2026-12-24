@@ -7,14 +7,14 @@ import { Prisma } from "@/generated/prisma/client";
 import { currentSession } from "@/modules/authentication/access";
 import { allowsAccess } from "@/modules/authentication/policy";
 import { propertyInput } from "@/modules/properties/validation";
-import { saveProperty, setPropertyArchived } from "@/modules/properties/service";
+import { saveBankFinancing, saveProperty, setPropertyArchived } from "@/modules/properties/service";
 import { repairInput, unitInput } from "@/modules/rental-units/validation";
 import { saveUnit, setUnitArchived } from "@/modules/rental-units/service";
 import { saveRepair } from "@/modules/rental-units/repairs";
 import { tenantInput } from "@/modules/tenants/validation";
 import { anonymizeArchivedTenant, saveTenant, setTenantArchived } from "@/modules/tenants/service";
-import { addRentCondition, createLease, updateLease } from "@/modules/leases/service";
-import { conditionInput, leaseDetails, leaseInput } from "@/modules/leases/validation";
+import { addRentCondition, completeRentCondition, createLease, updateLease } from "@/modules/leases/service";
+import { conditionInput, leaseDetails, leaseInput, unknownCostInput } from "@/modules/leases/validation";
 import type { FormState } from "@/modules/stammdaten/form-state";
 import { MasterDataError } from "@/modules/stammdaten/mutations";
 import { idSchema, versionSchema } from "@/modules/stammdaten/validation";
@@ -70,6 +70,32 @@ export async function updatePropertyAction(id: string, _: FormState, form: FormD
     await saveProperty(actor, target(id), data, version);
     return `/immobilien/${id}?meldung=gespeichert`;
   });
+}
+
+export async function saveBankFinancingAction(id: string, form: FormData): Promise<void> {
+  const session = await currentSession();
+  if (!session || !allowsAccess(session, true)) redirect("/immobilien/" + encodeURIComponent(id) + "?finanzierung=zugriff");
+  const money = (name: string) => {
+    const raw = String(form.get(name) ?? "").trim().replace(",", ".");
+    if (!raw) return null;
+    if (!/^\d{1,14}(?:\.\d{1,2})?$/.test(raw)) throw new Error("Ungültiger Geldbetrag.");
+    return new Prisma.Decimal(raw).toFixed(2);
+  };
+  try {
+    const reportedOn = z.iso.date().parse(form.get("reportedOn"));
+    const currentVersion = versionSchema.parse(form.get("version"));
+    const balance = money("balance");
+    const monthlyPayment = money("monthlyPayment");
+    const monthlyOwnerCosts = money("monthlyOwnerCosts");
+    await saveBankFinancing(session.user.id, target(id), currentVersion, {
+      reportedOn, balance, monthlyPayment, monthlyOwnerCosts,
+      rentIsNet: form.get("rentIsNet") === "on", approximate: form.get("approximate") === "on",
+    });
+  } catch {
+    redirect("/immobilien/" + encodeURIComponent(id) + "?finanzierung=fehler");
+  }
+  revalidatePath("/", "layout");
+  redirect("/immobilien/" + id + "?finanzierung=gespeichert");
 }
 
 export async function archivePropertyAction(id: string, archived: boolean, _: FormState, form: FormData) {
@@ -153,6 +179,13 @@ export async function addConditionAction(id: string, _: FormState, form: FormDat
   return submit(conditionInput.safeExtend(version.shape), form, async (actor, { version, ...data }) => {
     await addRentCondition(actor, target(id), version, data);
     return `/mietvertraege/${id}?meldung=kondition`;
+  });
+}
+
+export async function completeConditionAction(leaseId: string, conditionId: string, _: FormState, form: FormData) {
+  return submit(unknownCostInput.extend(version.shape), form, async (actor, { version, ...data }) => {
+    await completeRentCondition(actor, target(leaseId), target(conditionId), version, data);
+    return `/mietvertraege/${leaseId}?meldung=gespeichert`;
   });
 }
 

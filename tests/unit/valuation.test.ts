@@ -3,7 +3,7 @@ import { z } from "zod";
 import { Prisma } from "../../src/generated/prisma/client";
 import { provider } from "../../src/modules/ai/provider";
 import { analysisSchema } from "../../src/modules/valuation/analysis";
-import { portfolio, rents, stale } from "../../src/modules/valuation/finance";
+import { holdingPeriod, portfolio, rents, stale } from "../../src/modules/valuation/finance";
 import { series, selectSeries, parseEurostat, indexed } from "../../src/modules/valuation/market";
 import { change } from "../../src/modules/valuation/write";
 const D = Prisma.Decimal;
@@ -113,4 +113,28 @@ it("bricht langsame Anfragen ab", async () => {
     async (_, init) => new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(Error()))),
   )!;
   expect((await ai.generate("test", z.string(), "text")).status).toBe("timeout");
+});
+
+it("verwendet bei bekanntem Kaufjahr vier vollständige Basisquartale", () => {
+  const annual = series.parse({
+    ...general,
+    points: [
+      { period: "2023-Q1", value: 80 },
+      { period: "2023-Q2", value: 90 },
+      { period: "2023-Q3", value: 100 },
+      { period: "2023-Q4", value: 110 },
+      { period: "2024-Q1", value: 114 },
+    ],
+  });
+  const result = selectSeries([annual], location, 2023, new Date("2024-04-01"));
+  expect(result?.baseIndex.toFixed(2)).toBe("95.00");
+  expect(indexed(new D(100000), result!.baseIndex, result!.last.value).toFixed(2)).toBe("120000.00");
+  expect(selectSeries([{ ...annual, points: annual.points.slice(1) }], location, 2023)).toBeUndefined();
+});
+
+it("leitet bei einem Kaufjahr eine ungefähre Haltedauer ab", () => {
+  const end = new Date("2024-07-01");
+  expect(holdingPeriod(end, null, 2023)).toEqual({ days: 366, approximate: true });
+  expect(holdingPeriod(end, new Date("2024-06-01"), 2023)).toEqual({ days: 30, approximate: false });
+  expect(holdingPeriod(end, null, 2024)).toBeNull();
 });

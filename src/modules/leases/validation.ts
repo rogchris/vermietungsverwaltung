@@ -6,23 +6,23 @@ export const leaseDetails = z.object({
   endsOn: optional(date),
   rentModel: z.enum(RentModel),
   dueDay: integer(1, 31),
-  deposit: decimal(12),
+  deposit: optional(decimal(12)).nullable(),
   depositTerms: optionalText(2000),
 });
 
 const rentAmounts = z.object({
   baseRent: decimal(12),
-  operatingCosts: decimal(12),
+  operatingCosts: optional(decimal(12)).nullable(),
   operatingMode: z.enum(ChargeMode),
-  heatingCosts: decimal(12),
+  heatingCosts: optional(decimal(12)).nullable(),
   heatingMode: z.enum(ChargeMode),
 });
 
 function checkModes(data: z.output<typeof rentAmounts>, ctx: z.RefinementCtx) {
-  if (data.operatingMode === "NONE" && /[1-9]/.test(data.operatingCosts)) {
+  if (data.operatingMode === "NONE" && data.operatingCosts !== null && /[1-9]/.test(data.operatingCosts)) {
     ctx.addIssue({ code: "custom", path: ["operatingCosts"], message: "Bei „Keine“ muss der Betrag 0 sein." });
   }
-  if (data.heatingMode === "NONE" && /[1-9]/.test(data.heatingCosts)) {
+  if (data.heatingMode === "NONE" && data.heatingCosts !== null && /[1-9]/.test(data.heatingCosts)) {
     ctx.addIssue({ code: "custom", path: ["heatingCosts"], message: "Bei „Keine“ muss der Betrag 0 sein." });
   }
 }
@@ -41,3 +41,8 @@ export const leaseInput = leaseDetails.extend(rentAmounts.shape).extend({
 });
 
 export const conditionInput = rentAmounts.extend({ effectiveFrom: date }).superRefine(checkModes);
+
+export const unknownCostInput = z.object({
+  operatingCosts: optional(decimal(12)).optional(),
+  heatingCosts: optional(decimal(12)).optional(),
+});

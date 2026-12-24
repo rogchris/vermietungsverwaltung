@@ -17,7 +17,14 @@ export function generateReceivables(actor: string | null, period: Date, property
       if (!claimed.count) return 0;
     }
     const leases = await tx.lease.findMany({
-      where: { startsOn: { lt: end }, OR: [{ endsOn: null }, { endsOn: { gte: start } }], unit: propertyId ? { propertyId } : undefined },
+      where: {
+        startsOn: { lt: end }, OR: [{ endsOn: null }, { endsOn: { gte: start } }],
+        unit: propertyId ? { propertyId } : undefined,
+        AND: [
+          { OR: [{ receivablesFrom: null }, { receivablesFrom: { lt: end } }] },
+          { OR: [{ receivablesFrom: null }, { receivablesFrom: { lte: today } }] },
+        ],
+      },
       include: { terms: { where: { effectiveFrom: { lt: end } } } },
     });
     const amounts = leases.map((lease) => {

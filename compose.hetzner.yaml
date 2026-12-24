@@ -1,0 +1,17 @@
+services:
+  caddy:
+    profiles: [standalone-proxy]
+
+  app:
+    networks:
+      front: {}
+      backend: {}
+      scan: {}
+      ingress:
+        aliases:
+          - vermietung-web
+
+networks:
+  ingress:
+    external: true
+    name: vermietung-ingress

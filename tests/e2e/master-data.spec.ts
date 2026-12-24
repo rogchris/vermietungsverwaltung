@@ -122,6 +122,7 @@ test("verwaltet Bestand, Vertrag und Mietkonditionen mit einem temporären Konto
     await page.getByLabel("Nettokaltmiete (EUR)").fill("800");
     await page.getByLabel("Betriebskostenart").selectOption("ADVANCE");
     await page.getByLabel("Betriebskosten (EUR)").fill("100");
+    await page.getByLabel("Heizkosten (EUR)").fill("0");
     await save(page);
     const leasePath = new URL(page.url()).pathname;
     await expect(page.getByRole("link", { name: "Synthetisch " + fixture.prefix })).toBeVisible();
@@ -130,6 +131,8 @@ test("verwaltet Bestand, Vertrag und Mietkonditionen mit einem temporären Konto
     await page.getByRole("link", { name: "Mietänderung erfassen" }).click();
     await page.getByLabel("Gültig ab").fill("2001-01-01");
     await page.getByLabel("Nettokaltmiete (EUR)").fill("850,25");
+    await page.getByLabel("Betriebskosten (EUR)").fill("100");
+    await page.getByLabel("Heizkosten (EUR)").fill("0");
     await save(page, "Neue Mietkondition gespeichert.");
     const history = page.getByRole("list", { name: "Historische Mietkonditionen" });
     await expect(history.getByRole("listitem")).toHaveCount(2);
@@ -227,6 +230,7 @@ test("führt einen Vermietungsfall bis zum archivierten Objekt und Stichtags-PDF
       await page.getByLabel("Nettokaltmiete (EUR)").fill(unit.base);
       await page.getByLabel("Betriebskostenart").selectOption("ADVANCE");
       await page.getByLabel("Betriebskosten (EUR)").fill(unit.costs);
+      await page.getByLabel("Heizkosten (EUR)").fill("0");
       await save(page);
       leases.push(new URL(page.url()).pathname.split("/").at(-1)!);
     }

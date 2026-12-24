@@ -6,8 +6,8 @@ import { idSchema } from "@/modules/stammdaten/validation";
 import { change, revise } from "@/modules/valuation/write";
 import { collect } from "@/modules/valuation/finance";
 import { market } from "@/modules/valuation/market";
-import { interpret, sign } from "@/modules/valuation/analysis";
-import { provider } from "@/modules/ai/provider";
+import { assessmentNotes, interpret, sign } from "@/modules/valuation/analysis";
+import { provider, type AIFailure } from "@/modules/ai/provider";
 import { enqueueReport } from "@/modules/reports/jobs";
 import { berlinToday } from "@/modules/stammdaten/calendar";
 import { redirect } from "next/navigation";
@@ -57,17 +57,25 @@ export async function queueValue(id: string | null, _: FormState, form: FormData
   redirect("/berichte");
 }
 const limits = new Map<string, number>();
-export async function analyze(id: string | null, classification = false) {
+export type AnalysisResult =
+  ({ status: "ok"; text: string; token: string }
+  | { status: AIFailure | "cooldown" | "forbidden" | "missing-data" | "internal" })
+  & { assessment?: ReturnType<typeof assessmentNotes> };
+export async function analyze(id: string | null, classification = false): Promise<AnalysisResult> {
   const { user } = await requireAccess();
   idSchema.nullable().parse(id);
+  const data = classification ? null : await collect(getDb(), id, (await market()).all);
+  if (data && !data.items.length) return { status: "missing-data", assessment: [] };
+  const assessment = data ? assessmentNotes(data) : undefined;
   const ai = provider();
-  if (!ai || (classification && user.role !== "ADMIN")) return null;
+  if (!ai) return { status: "disabled", assessment };
+  if (classification && user.role !== "ADMIN") return { status: "forbidden" };
   const now = Date.now();
-  if ((limits.get(user.id) ?? 0) > now) return null;
+  if ((limits.get(user.id) ?? 0) > now) return { status: "cooldown", assessment };
   limits.set(user.id, now + 15000);
   if (classification && id) {
     const expense = await getDb().expense.findFirst({ where: { id, voidedOn: null }, select: { category: true } });
-    if (!expense) return null;
+    if (!expense) return { status: "missing-data" };
     const result = await ai.generate(
       "Nur allgemeine Orientierung zur Kostenart " +
         expense.category +
@@ -75,12 +83,13 @@ export async function analyze(id: string | null, classification = false) {
       z.strictObject({ einordnung: z.enum(["investiv", "laufend", "prüfen"]), grund: z.string().max(300) }),
       "json",
     );
-    return result.status === "ok" ? { text: result.value.einordnung + " · " + result.value.grund, token: "" } : null;
+    return result.status === "ok"
+      ? { status: "ok", text: result.value.einordnung + " · " + result.value.grund, token: "" }
+      : { status: result.status };
   }
-  const data = await collect(getDb(), id, (await market()).all);
-  if (!data.items.length) return null;
-  const result = await interpret(ai, data);
-  if (result.status !== "ok") return null;
+  if (!data) return { status: "missing-data" };
+  const result = await interpret(ai, data, id === null);
+  if (result.status !== "ok") return { status: result.status, assessment };
   const text = [result.value.zusammenfassung, ...result.value.hinweise].join("\n");
-  return { text, token: sign(text, user.id, id, data) + text };
+  return { status: "ok", text, token: sign(text, user.id, id, data) + text, assessment };
 }

@@ -58,6 +58,23 @@ export function saveProperty(actor: string, id: string, data: PropertyInput, ver
   });
 }
 
+export type BankFinancingInput = {
+  reportedOn: string; balance: string | null; monthlyPayment: string | null;
+  monthlyOwnerCosts: string | null; rentIsNet: boolean; approximate: boolean;
+};
+
+export async function saveBankFinancingInTransaction(tx: Prisma.TransactionClient, actor: string, id: string, version: number, data: BankFinancingInput) {
+  ensureVersion(await tx.property.updateMany({
+    where: { id, version, archivedAt: null },
+    data: { bankFinancing: { version: 2, ...data }, version: { increment: 1 } },
+  }));
+  await audit(tx, actor, "property.bank_financing_updated", "Property", id);
+}
+
+export function saveBankFinancing(actor: string, id: string, version: number, data: BankFinancingInput) {
+  return writeMasterData((tx) => saveBankFinancingInTransaction(tx, actor, id, version, data));
+}
+
 export function setPropertyArchived(actor: string, id: string, version: number, archived: boolean) {
   const today = berlinToday();
   return writeMasterData(async (tx) => {

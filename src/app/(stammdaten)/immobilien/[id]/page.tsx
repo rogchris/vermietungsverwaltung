@@ -7,7 +7,7 @@ import { Valuation } from "@/components/valuation";
 import { propertyDetail } from "@/modules/properties/service";
 import { states } from "@/modules/properties/validation";
 import { displayDate, displayDecimal, propertyTypes, unitStatuses } from "@/modules/stammdaten/presentation";
-import { allocationKeyAction, archivePropertyAction, updatePropertyAction } from "../../actions";
+import { allocationKeyAction, archivePropertyAction, saveBankFinancingAction, updatePropertyAction } from "../../actions";
 import { allocationKeys, operatingCostTypes } from "@/modules/finance/presentation";
 import { choices } from "@/modules/stammdaten/presentation";
 import { detailId, type DetailProps } from "../../routing";
@@ -22,6 +22,9 @@ export default async function PropertyPage({ params, searchParams }: DetailProps
   const canEdit = canManage && !property.archivedAt;
   const editing = canEdit && query.bearbeiten === "1";
   const version = { version: String(property.version) };
+  const financing = property.bankFinancing && typeof property.bankFinancing === "object" && !Array.isArray(property.bankFinancing)
+    ? property.bankFinancing as Record<string, unknown> : {};
+  const moneyField = (value: unknown) => value == null ? "" : typeof value === "number" ? value.toFixed(2) : String(value);
 
   return <>
     <PageTitle title={property.name} description={property.archivedAt ? "Archivierte Immobilie" : propertyTypes[property.type]}
@@ -42,6 +45,22 @@ export default async function PropertyPage({ params, searchParams }: DetailProps
           ["Beschreibung", property.description || null],
         ]} />}
     </Section>
+    {query.finanzierung && <p role={query.finanzierung === "gespeichert" ? "status" : "alert"} className="rounded-xl bg-surface p-3 text-sm">
+      {query.finanzierung === "gespeichert" ? "Finanzierungsangaben Version 2 gespeichert." : "Finanzierungsangaben konnten nicht gespeichert werden. Prüfe Geldbeträge, Stichtag und Version."}
+    </p>}
+    {canEdit && !editing && <Section title="Finanzierung für Portfolio-Summe">
+      <p className="mb-3 text-sm text-muted-foreground">Die Angaben fließen nur als anonymisierte Summen in den ImmoRadar-Export ein. Version 1 bleibt lesbar; beim Speichern wird auf Version 2 umgestellt.</p>
+      <form action={saveBankFinancingAction.bind(null, id)} className="grid max-w-2xl gap-3 sm:grid-cols-2">
+        <input type="hidden" name="version" value={String(property.version)} />
+        <label className="grid gap-1 text-sm">Stand vom<input required type="date" name="reportedOn" defaultValue={String(financing.reportedOn ?? "")} className="rounded border border-border p-2" /></label>
+        <label className="grid gap-1 text-sm">Darlehensstand, €<input inputMode="decimal" name="balance" defaultValue={moneyField(financing.balance)} className="rounded border border-border p-2" /></label>
+        <label className="grid gap-1 text-sm">Kreditrate pro Monat, €<input inputMode="decimal" name="monthlyPayment" defaultValue={moneyField(financing.monthlyPayment)} className="rounded border border-border p-2" /></label>
+        <label className="grid gap-1 text-sm">Laufende Eigentümerkosten pro Monat, €<input inputMode="decimal" name="monthlyOwnerCosts" defaultValue={moneyField(financing.monthlyOwnerCosts)} className="rounded border border-border p-2" /></label>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="rentIsNet" defaultChecked={financing.rentIsNet === true} />Miete ist bereits um Mietausfall und Kosten bereinigt (Mietpool)</label>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="approximate" defaultChecked={financing.approximate === true} />Angaben sind Näherungswerte</label>
+        <button className="w-fit rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground sm:col-span-2">Finanzierung Version 2 speichern</button>
+      </form>
+    </Section>}
     <Section title="Einheiten">
       {canEdit && <div><ActionLink href={href + "/einheit-anlegen"}>Einheit anlegen</ActionLink></div>}
       <RecordList records={property.units.map((unit) => ({

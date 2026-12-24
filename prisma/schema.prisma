@@ -27,6 +27,7 @@ model User {
   twoFactors       TwoFactor[]
   audits           AuditEvent[]
   reportJobs       ReportJob[]
+  portfolioImports PortfolioImport[]
 }
 
 model Session {
@@ -146,6 +147,8 @@ enum ChargeMode {
 }
 
 model Property {
+  bankFinancing Json?
+  purchaseYear Int?
   noInvestmentsConfirmed Boolean             @default(false)
   purchaseFees           Decimal?            @db.Decimal(16, 2)
   buildingCondition      String?
@@ -183,6 +186,7 @@ model Property {
 }
 
 model RentalUnit {
+  leaseDraft Json?
   id            String     @id @default(uuid())
   propertyId    String
   property      Property   @relation(fields: [propertyId], references: [id], onDelete: Restrict)
@@ -280,10 +284,12 @@ model Lease {
   unitId         String
   unit           RentalUnit            @relation(fields: [unitId], references: [id], onDelete: Restrict)
   startsOn       DateTime              @db.Date
+  startApproximate Boolean              @default(false)
+  receivablesFrom DateTime?             @db.Date
   endsOn         DateTime?             @db.Date
   rentModel      RentModel
   dueDay         Int
-  deposit        Decimal               @db.Decimal(14, 2)
+  deposit        Decimal?              @db.Decimal(14, 2)
   depositTerms   String                @default("")
   version        Int                   @default(0)
   createdAt      DateTime              @default(now())
@@ -315,9 +321,9 @@ model RentCondition {
   lease          Lease      @relation(fields: [leaseId], references: [id], onDelete: Restrict)
   effectiveFrom  DateTime   @db.Date
   baseRent       Decimal    @db.Decimal(14, 2)
-  operatingCosts Decimal    @db.Decimal(14, 2)
+  operatingCosts Decimal?   @db.Decimal(14, 2)
   operatingMode  ChargeMode
-  heatingCosts   Decimal    @db.Decimal(14, 2)
+  heatingCosts   Decimal?   @db.Decimal(14, 2)
   heatingMode    ChargeMode
   createdAt      DateTime   @default(now())
 
@@ -552,8 +558,34 @@ model AcquisitionProject {
   documents          Document[]
 
   bankSnapshots BankSnapshot[]
+  importedCandidate AcquisitionCandidate?
 
   @@index([convertedAt, name])
+}
+
+model AcquisitionCandidate {
+  candidateId String @id
+  version Int @default(1)
+  payload Json
+  projectId String? @unique
+  project AcquisitionProject? @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([updatedAt])
+}
+
+model PortfolioImport {
+  importId      String   @id
+  payloadHash   String
+  actorId       String
+  actor         User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  propertyCount Int
+  leaseCount    Int
+  valuationCount Int
+  createdAt     DateTime @default(now())
+
+  @@index([actorId, createdAt])
 }
 
 model AcquisitionScenario {

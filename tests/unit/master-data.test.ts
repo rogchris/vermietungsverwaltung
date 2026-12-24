@@ -12,8 +12,8 @@ const amounts = {
 it("normalisiert Dezimalwerte ohne Gleitkommaarithmetik", () => {
   const terms = conditionInput.parse({ ...amounts, effectiveFrom: "2027-01-01" });
   const sum = totalRent({
-    baseRent: new Prisma.Decimal(terms.baseRent), operatingCosts: new Prisma.Decimal(terms.operatingCosts),
-    heatingCosts: new Prisma.Decimal(terms.heatingCosts),
+    baseRent: new Prisma.Decimal(terms.baseRent), operatingCosts: new Prisma.Decimal(terms.operatingCosts!),
+    heatingCosts: new Prisma.Decimal(terms.heatingCosts!),
   });
   expect(sum.toFixed(2)).toBe("900.00");
   expect(displayDecimal(sum, "€")).toBe("900,00 €");

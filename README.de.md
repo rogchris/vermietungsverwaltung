@@ -5,6 +5,8 @@
 
 # Vermietungsverwaltung
 
+Der lokale Datenaustausch mit ImmoRadar und die Versionierung beider JSON-Formate sind in [docs/IMMORADAR_TRANSFER.md](docs/IMMORADAR_TRANSFER.md) beschrieben.
+
 [English](README.md)
 
 Mit der Vermietungsverwaltung kann ich Mietverträge, monatliche Forderungen, Zahlungen und die dazugehörigen Dokumente an einer Stelle verwalten. In der Demo habe ich eine Monatsmiete von 900 € und eine Teilzahlung von 600 € eingetragen. Im PDF-Bericht sieht man dann, dass noch 300 € offen sind.
