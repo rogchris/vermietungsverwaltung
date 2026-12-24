@@ -45,7 +45,7 @@ Use the Node.js version in `.node-version`, npm 11 and PostgreSQL 17. Docker Com
 
 After generating the Prisma client, run `npm run lint`, `npm run typecheck` and `npm test`. Integration and browser tests use a separate test database and synthetic data. [Test guide](docs/TESTING.md)
 
-Use synthetic records and documents for demos. The app requires a session with two-factor authentication. Before handling real tenant data, review access controls, HTTPS, credentials and upload scanning, and verify that backups can be restored in the intended environment. [Security](docs/SECURITY.md) · [Deployment](docs/DEPLOYMENT.md) · [Backup and restore](docs/BACKUP_RESTORE.md)
+Use synthetic records and documents for demos. The app requires a session with two-factor authentication. Before handling real tenant data, review access controls, HTTPS, credentials and upload scanning, and verify that backups can be restored in the intended environment. [Security](docs/SECURITY.md) · [Deployment](docs/DEPLOYMENT.md) · [Backup and restore](docs/BACKUP_RESTORE.md) · [Release checklist (German)](docs/RELEASE_CHECKLIST.md) · [Release notes (German)](CHANGELOG.md)
 
 This repository does not include a project license.
 

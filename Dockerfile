@@ -35,6 +35,6 @@ RUN node node_modules/playwright/cli.js install --with-deps chromium && rm -rf /
 COPY --from=build /app/tsconfig.json ./
 COPY --from=build /app/src ./src
 COPY --from=build /app/worker ./worker
-COPY --from=build /app/scripts/check-storage.ts ./scripts/check-storage.ts
+COPY --from=build /app/scripts/check-storage.ts /app/scripts/storage-validation.ts ./scripts/
 USER node
 CMD ["node", "--import", "tsx", "worker/reports.ts"]

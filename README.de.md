@@ -43,7 +43,7 @@ Benötigt werden die Node.js-Version aus `.node-version`, npm 11 und PostgreSQL 
 
 Nach der Prisma-Generierung `npm run lint`, `npm run typecheck` und `npm test` ausführen. Integrations- und Browsertests verwenden eine separate Testdatenbank und synthetische Daten. [Testanleitung](docs/TESTING.md)
 
-Für Demos synthetische Daten und Dokumente verwenden. Der Zugang erfordert eine Sitzung mit eingerichtetem zweiten Faktor. Vor dem Einsatz mit echten Mieterdaten Zugriffsschutz, HTTPS, Zugangsdaten und Upload-Prüfung prüfen und die Wiederherstellung aus einem Backup in der vorgesehenen Umgebung testen. [Sicherheit](docs/SECURITY.md) · [Deployment](docs/DEPLOYMENT.md) · [Backup und Wiederherstellung](docs/BACKUP_RESTORE.md)
+Für Demos synthetische Daten und Dokumente verwenden. Der Zugang erfordert eine Sitzung mit eingerichtetem zweiten Faktor. Vor dem Einsatz mit echten Mieterdaten Zugriffsschutz, HTTPS, Zugangsdaten und Upload-Prüfung prüfen und die Wiederherstellung aus einem Backup in der vorgesehenen Umgebung testen. [Sicherheit](docs/SECURITY.md) · [Deployment](docs/DEPLOYMENT.md) · [Backup und Wiederherstellung](docs/BACKUP_RESTORE.md) · [Abnahme-Checkliste](docs/RELEASE_CHECKLIST.md) · [Release Notes](CHANGELOG.md)
 
 Das Repository enthält keine Projektlizenz.
 

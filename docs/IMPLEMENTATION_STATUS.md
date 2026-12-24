@@ -2,7 +2,7 @@
 
 Die Anwendung unterstützt Immobilien und Mietverträge, Mietforderungen und Zahlungen mit manuell bestätigtem CSV-Bankabgleich, ein Reparaturarchiv je Einheit, private Dokumente und PDF-Berichte, die jährliche Nebenkostenabrechnung mit Prüfansicht (Heizkosten laut Messdienst, ohne Verbrauchsabrechnung aus Zählerständen), Ankauf und Bankmappen. Die Test-Suite deckt Fachlogik, PostgreSQL und Browserabläufe mit synthetischen Daten ab.
 
-Die Betriebsdokumentation beschreibt die Einrichtung einer eigenen Instanz. Vor echtem Betrieb die Sicherheits- und Wiederherstellungsprüfungen für die gewählte Umgebung durchführen.
+Die Betriebsdokumentation beschreibt die Einrichtung einer eigenen Instanz. Version 1.0.0 ist vorbereitet. Vor echtem Betrieb und vor dem Release-Tag die [Abnahme auf dem Zielserver](RELEASE_CHECKLIST.md) durchführen. [Release Notes](../CHANGELOG.md)
 
 [Tests](TESTING.md) · [Deployment](DEPLOYMENT.md) · [Sicherheit](SECURITY.md)
 
