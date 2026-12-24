@@ -14,6 +14,7 @@ import { assignPayment, correctReceivable, generateReceivables, payOutCredit, re
 import { correctionInput, expenseInput, paymentInput } from "../../src/modules/finance/validation";
 import { masterDataFixture } from "../support/master-data-fixture";
 import { financeFixture } from "../support/finance-fixture";
+import { exportSnapshot } from "../../src/modules/administration/export";
 
 const db = getDb();
 afterAll(() => db.$disconnect());
@@ -322,5 +323,26 @@ it("kennzeichnet Nachzahlungen im Mietbericht statt sie mit 0 € Miete zu zeige
     const html = await htmlOf(user.id, propertyId, "RENT", new Date(Date.UTC(2000, 11, 1)));
     expect(html).toContain("<td>2000-12</td>");
     expect(html).toContain("<td>2000-12 · Nachzahlung Nebenkostenabrechnung</td>");
+  } finally { await user.dispose(); }
+});
+
+it("nimmt alle Daten der Nebenkostenabrechnung in den fachlichen Export auf", async () => {
+  const user = await masterDataFixture();
+  try {
+    const { propertyId, leaseId } = await financeFixture(user.id, user.prefix, "2000-01-01");
+    await generateReceivables(user.id, new Date("2000-01-01"), propertyId);
+    await recordExpense(user.id, water(propertyId, "2000-06-01"));
+    await setAllocationKey(user.id, { propertyId, costType: "WATER", key: "UNITS" });
+    await setOccupancy(user.id, { leaseId, effectiveFrom: new Date("2000-01-01"), persons: 2 });
+    await setHeatingCharge(user.id, heatingInput.parse({ leaseId, year: "2000", amount: "410.00" }));
+    const settlementId = await finalizeSettlement(user.id, propertyId, 2000);
+    const data = await exportSnapshot();
+    expect(data.costAllocationKeys).toContainEqual(expect.objectContaining({ propertyId, costType: "WATER", key: "UNITS" }));
+    expect(data.leaseOccupancies).toContainEqual(expect.objectContaining({ leaseId, persons: 2 }));
+    expect(data.heatingCharges).toContainEqual(expect.objectContaining({ leaseId, year: 2000 }));
+    expect(data.settlements).toContainEqual(expect.objectContaining({ id: settlementId, propertyId, year: 2000 }));
+    const statement = data.settlementStatements.find((row) => row.settlementId === settlementId)!;
+    expect(statement.leaseId).toBe(leaseId);
+    expect(data.settlementLines.some((row) => row.statementId === statement.id && row.costType === "WATER")).toBe(true);
   } finally { await user.dispose(); }
 });

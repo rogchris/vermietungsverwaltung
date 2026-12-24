@@ -19,6 +19,7 @@ Erste Version für den produktiven Betrieb einer eigenen Instanz. Der Tag folgt 
 - Seiten werden mit einer Content-Security-Policy ausgeliefert, und die CI prüft Abhängigkeiten auf bekannte Schwachstellen.
 - Ein vergessenes Passwort lässt sich [auf dem Server zurücksetzen](docs/DEPLOYMENT.md#passwort-vergessen).
 - Die Dateiprüfung nach einem Restore läuft im Worker-Image.
+- Der Datenexport enthält auch die Nebenkostenabrechnung mit Verteilerschlüsseln, Personenzahlen, Heizkosten und festgeschriebenen Fassungen.
 
 ### Voraussetzungen
 

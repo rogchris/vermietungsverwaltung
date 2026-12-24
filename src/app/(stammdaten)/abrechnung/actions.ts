@@ -18,7 +18,7 @@ function returnTo(form: FormData) {
   return typeof candidate === "string" && /^\/abrechnung\?objekt=[\da-f-]{36}&jahr=\d{4}$/.test(candidate) ? candidate : "/abrechnung";
 }
 
-export async function submit<T>(schema: z.ZodType<T>, form: FormData, operation: (actor: string, data: T) => Promise<unknown>, notice = "gespeichert") {
+async function submit<T>(schema: z.ZodType<T>, form: FormData, operation: (actor: string, data: T) => Promise<unknown>, notice = "gespeichert") {
   const session = await currentSession();
   if (!session || !allowsAccess(session, true)) return { message: "Für diese Änderung ist ein Administratorkonto mit bestätigter Anmeldung erforderlich." };
   const values = schema.safeParse(Object.fromEntries(form));
