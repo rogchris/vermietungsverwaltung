@@ -29,10 +29,13 @@ export async function loadDraftInput(propertyId: string, year: number, client?: 
     client.rentReceivable.findMany({ where: { kind: "RENT", voidedOn: null, period: range, lease: { unit: { propertyId } } },
       select: { leaseId: true, period: true, operating: true, heating: true } }),
   ]);
+  const missingCharges = leases.filter((lease) => lease.terms.some((term) => term.operatingCosts === null || term.heatingCosts === null))
+    .map((lease) => ({ leaseId: lease.id, unitId: lease.unitId }));
+  const blocked = new Set(missingCharges.map((row) => row.leaseId));
   const advances: DraftInput["advances"] = Object.fromEntries(leases.map((lease) =>
-    [lease.id, advanceShare(lease, receivables.filter((row) => row.leaseId === lease.id))]));
+    [lease.id, blocked.has(lease.id) ? { operating: zero, heating: zero } : advanceShare(lease, receivables.filter((row) => row.leaseId === lease.id))]));
   return {
-    year, units, advances,
+    year, units, advances, missingCharges,
     leases: leases.map((lease) => ({ id: lease.id, unitId: lease.unitId, startsOn: lease.startsOn, endsOn: lease.endsOn, occupancy: lease.occupancy,
       terms: lease.terms.map(({ effectiveFrom, operatingMode, heatingMode }) => ({ effectiveFrom, operatingMode, heatingMode })),
       parties: lease.tenants.map(({ tenant }) => `${tenant.firstName} ${tenant.lastName}`) })),

@@ -21,6 +21,13 @@ it("berechnet tagesanteilige Konditionen und rundet die Bestandteile genau einma
   expect(result?.dueOn.toISOString().slice(0, 10)).toBe("2028-02-29");
 });
 
+it("bucht bei unbekannten Nebenkosten nur die Kaltmiete", () => {
+  const result = monthlyRent({ startsOn: date("2026-12-01"), endsOn: null, dueDay: 1, terms: [{
+    effectiveFrom: date("2026-12-01"), baseRent: d("700"), operatingCosts: null, heatingCosts: d("50"),
+  }] }, date("2026-12-01"));
+  expect([result?.baseRent.toFixed(2), result?.operating.toFixed(2), result?.heating.toFixed(2)]).toEqual(["700.00", "0.00", "0.00"]);
+});
+
 it.each(["0", "-1", "1.001", "10e2"])("lehnt ungültige Zahlungen ab (%s)", (amount) => {
   expect(paymentInput.safeParse({ id: crypto.randomUUID(), propertyId: crypto.randomUUID(), receivedOn: "2026-11-01", amount, note: "", allocations: [] }).success).toBe(false);
 });

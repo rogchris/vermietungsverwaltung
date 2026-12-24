@@ -7,6 +7,10 @@
 
 # Vermietungsverwaltung
 
+Der Bestandsimport ist in [docs/PORTFOLIO_IMPORT.md](docs/PORTFOLIO_IMPORT.md) beschrieben.
+
+Der lokale Datenaustausch mit ImmoRadar und die Versionierung beider JSON-Formate sind in [docs/IMMORADAR_TRANSFER.md](docs/IMMORADAR_TRANSFER.md) beschrieben.
+
 Vermietungsverwaltung is a web app for managing rental contracts, monthly charges, payments and related documents. **The application interface is in German.** The [synthetic demo](docs/DEMO.md) follows a €900 monthly charge, a €600 payment and the €300 balance through to a PDF report.
 
 **[Run the demo locally with synthetic data](docs/DEMO.md)**
@@ -44,3 +48,7 @@ After generating the Prisma client, run `npm run lint`, `npm run typecheck` and 
 Use synthetic records and documents for demos. The app requires a session with two-factor authentication. Before handling real tenant data, review access controls, HTTPS, credentials and upload scanning, and verify that backups can be restored in the intended environment. [Security](docs/SECURITY.md) · [Deployment](docs/DEPLOYMENT.md) · [Backup and restore](docs/BACKUP_RESTORE.md) · [Release checklist (German)](docs/RELEASE_CHECKLIST.md) · [Release notes (German)](CHANGELOG.md)
 
 This repository does not include a project license.
+
+## Property valuation
+
+The property and dashboard views now show versioned estimates, investment allocations, rental yields, coverage and data quality. Valuation PDFs and bank packages for linked properties use frozen inputs. AI is optional and disabled by default. See [market coverage, calculation rules, configuration and limitations](docs/VALUATION.md).

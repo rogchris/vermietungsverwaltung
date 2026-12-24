@@ -1,3 +1,5 @@
+import {applyRevision} from "../valuation/write"
+import {market} from "../valuation/market"
 import type { z } from "zod";
 import type { Prisma, PropertyType } from "@/generated/prisma/client";
 import { getDb } from "@/lib/db";
@@ -49,8 +51,28 @@ export function saveProperty(actor: string, id: string, data: PropertyInput, ver
         where: { id, version, archivedAt: null }, data: { ...data, version: { increment: 1 } },
       }));
     }
+    if(data.purchaseDate && data.purchasePrice || await tx.valuation.count({where:{propertyId:id}})){
+      await applyRevision(tx,actor,id,{kind:"refresh"},(await market(false,undefined,tx)).all);
+    }
     await audit(tx, actor, version === undefined ? "property.created" : "property.updated", "Property", id);
   });
+}
+
+export type BankFinancingInput = {
+  reportedOn: string; balance: string | null; monthlyPayment: string | null;
+  monthlyOwnerCosts: string | null; rentIsNet: boolean; approximate: boolean;
+};
+
+export async function saveBankFinancingInTransaction(tx: Prisma.TransactionClient, actor: string, id: string, version: number, data: BankFinancingInput) {
+  ensureVersion(await tx.property.updateMany({
+    where: { id, version, archivedAt: null },
+    data: { bankFinancing: { version: 2, ...data }, version: { increment: 1 } },
+  }));
+  await audit(tx, actor, "property.bank_financing_updated", "Property", id);
+}
+
+export function saveBankFinancing(actor: string, id: string, version: number, data: BankFinancingInput) {
+  return writeMasterData((tx) => saveBankFinancingInTransaction(tx, actor, id, version, data));
 }
 
 export function setPropertyArchived(actor: string, id: string, version: number, archived: boolean) {

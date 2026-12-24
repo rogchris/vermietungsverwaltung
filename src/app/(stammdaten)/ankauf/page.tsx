@@ -14,6 +14,12 @@ export default async function AcquisitionPage({ searchParams }: { searchParams: 
   return <>
     <PageTitle title={creating ? "Kaufobjekt anlegen" : "Ankauf"} description="Kaufobjekte, Szenarien und Finanzierungen vergleichen."
       action={!creating && session.user.role === "ADMIN" && <ActionLink href="/ankauf?neu=1">Kaufobjekt anlegen</ActionLink>} />
+    {!creating && session.user.role === "ADMIN" && <Section title="ImmoRadar">
+      <p className="text-sm text-muted-foreground">Vorprüfungen importieren und den anonymisierten Bestandsüberschuss exportieren.</p>
+      <div className="mt-3 flex flex-wrap gap-3"><ActionLink href="/ankauf/kandidaten">Kandidaten verwalten</ActionLink>
+        <ActionLink href="/api/portfolio-summary">Portfolio-Summe herunterladen</ActionLink></div>
+      <p className="mt-2 text-xs text-muted-foreground">Der Export enthält ausschließlich Summen und anonymisierte Kategorien. Er benötigt vollständige Finanzierungs-, Miet- und Wertangaben.</p>
+    </Section>}
     {creating ? <Section title="Kaufobjektdaten"><MasterForm action={createProjectAction} fields={projectFields()}
       hidden={{ id: crypto.randomUUID() }} cancel="/ankauf" /></Section> :
       <RecordList empty="Noch keine Kaufobjekte vorhanden." records={rows.map((row) => ({

@@ -22,7 +22,8 @@
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test",
-    "worker": "node --import tsx worker/reports.ts"
+    "worker": "node --import tsx worker/reports.ts",
+    "portfolio:import": "tsx scripts/import-portfolio.ts"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "1.7.18",

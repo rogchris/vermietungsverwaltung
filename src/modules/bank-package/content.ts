@@ -27,7 +27,7 @@ function table(headers: string[], rows: (string | number)[][]) {
 
 const measures = (rows: [string, string | number, string][]) => table(["Position", "Wert", "Herkunft"], rows);
 
-export function renderBankPackageV1(payload: BankPayload, version: number) {
+export function renderBankPackageV1(payload: BankPayload, version: number, hasPortfolioAppendix = false) {
   const project = payload.project;
   const base = payload.scenarios.find((scenario) => scenario.kind === "BASE");
   const attach = new Map(payload.attachments.map((file) => [file.id, file]));
@@ -162,7 +162,7 @@ th{color:#1d5260;border-bottom:1.5px solid #1d5260;font-size:9pt}
 <p class="muted">Planungsunterlage zur Prüfung. Eine Finanzierungszusage setzt eine eigenständige Entscheidung des Kreditgebers voraus.</p>
 </section>
 <section class="page"><div class="eyebrow">Wegweiser</div><h1>Inhaltsverzeichnis</h1><ol class="toc">
-${payload.sections.map((key) => `<li><a href="#${key}">${e(bankSections[key])}</a></li>`).join("")}</ol>
+${payload.sections.map((key) => `<li><a href="#${key}">${e(bankSections[key])}</a></li>`).join("")}${hasPortfolioAppendix ? '<li><a href="#bestandsbericht">Anlage · Bestandsbericht</a></li>' : ""}</ol>
 <h2>Herkunft der Angaben</h2>
 <p>Belegt · Ein zugeordneter Nachweis ist im Anlagenverzeichnis referenziert. Die Zuordnung stammt vom Nutzer und ersetzt keine fachliche Prüfung.</p>
 <p>Vom Nutzer angegeben · Erfasste Angaben ohne direkten Belegbezug. Geschätzt · Plan- oder Annahmewerte. Berechnet · Aus gespeicherten Eingaben abgeleitete Werte.</p>

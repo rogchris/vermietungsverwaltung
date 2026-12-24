@@ -27,6 +27,7 @@ model User {
   twoFactors       TwoFactor[]
   audits           AuditEvent[]
   reportJobs       ReportJob[]
+  portfolioImports PortfolioImport[]
 }
 
 model Session {
@@ -146,31 +147,38 @@ enum ChargeMode {
 }
 
 model Property {
-  id             String              @id @default(uuid())
-  name           String
-  street         String
-  houseNumber    String
-  postalCode     String
-  city           String
-  state          String
-  type           PropertyType
-  builtYear      Int?
-  landArea       Decimal?            @db.Decimal(12, 2)
-  livingArea     Decimal             @db.Decimal(12, 2)
-  purchaseDate   DateTime?           @db.Date
-  purchasePrice  Decimal?            @db.Decimal(14, 2)
-  description    String              @default("")
-  archivedAt     DateTime?
-  version        Int                 @default(0)
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
-  units          RentalUnit[]
-  documents      Document[]
-  reportJobs     ReportJob[]
-  payments       Payment[]
-  expenses       Expense[]
-  allocationKeys CostAllocationKey[]
-  settlements    Settlement[]
+  bankFinancing Json?
+  purchaseYear Int?
+  noInvestmentsConfirmed Boolean             @default(false)
+  purchaseFees           Decimal?            @db.Decimal(16, 2)
+  buildingCondition      String?
+  heatingType            String?
+  valuations             Valuation[]
+  id                     String              @id @default(uuid())
+  name                   String
+  street                 String
+  houseNumber            String
+  postalCode             String
+  city                   String
+  state                  String
+  type                   PropertyType
+  builtYear              Int?
+  landArea               Decimal?            @db.Decimal(12, 2)
+  livingArea             Decimal             @db.Decimal(12, 2)
+  purchaseDate           DateTime?           @db.Date
+  purchasePrice          Decimal?            @db.Decimal(14, 2)
+  description            String              @default("")
+  archivedAt             DateTime?
+  version                Int                 @default(0)
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+  units                  RentalUnit[]
+  documents              Document[]
+  reportJobs             ReportJob[]
+  payments               Payment[]
+  expenses               Expense[]
+  allocationKeys         CostAllocationKey[]
+  settlements            Settlement[]
 
   acquisitionSource AcquisitionProject?
 
@@ -178,6 +186,7 @@ model Property {
 }
 
 model RentalUnit {
+  leaseDraft Json?
   id            String     @id @default(uuid())
   propertyId    String
   property      Property   @relation(fields: [propertyId], references: [id], onDelete: Restrict)
@@ -198,6 +207,41 @@ model RentalUnit {
   repairs       Repair[]
 
   @@unique([propertyId, label])
+}
+
+model InvestmentDecision {
+  proposed  Decimal? @db.Decimal(16, 2)
+  id        String   @id @default(uuid())
+  expenseId String
+  expense   Expense  @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  amount    Decimal? @db.Decimal(16, 2)
+  rule      String
+  actor     String
+  createdAt DateTime @default(now())
+
+  @@index([expenseId, createdAt])
+}
+
+model Valuation {
+  id         String   @id @default(uuid())
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  on         DateTime @db.Date
+  amount     Decimal  @db.Decimal(18, 2)
+  manual     Boolean
+  source     String
+  basisId    String?
+  evidence   Json?
+  retired    String?
+  createdAt  DateTime @default(now())
+
+  @@index([propertyId, on])
+}
+
+model PriceCache {
+  key       String   @id
+  data      Json
+  fetchedAt DateTime
 }
 
 model Repair {
@@ -240,10 +284,12 @@ model Lease {
   unitId         String
   unit           RentalUnit            @relation(fields: [unitId], references: [id], onDelete: Restrict)
   startsOn       DateTime              @db.Date
+  startApproximate Boolean              @default(false)
+  receivablesFrom DateTime?             @db.Date
   endsOn         DateTime?             @db.Date
   rentModel      RentModel
   dueDay         Int
-  deposit        Decimal               @db.Decimal(14, 2)
+  deposit        Decimal?              @db.Decimal(14, 2)
   depositTerms   String                @default("")
   version        Int                   @default(0)
   createdAt      DateTime              @default(now())
@@ -275,9 +321,9 @@ model RentCondition {
   lease          Lease      @relation(fields: [leaseId], references: [id], onDelete: Restrict)
   effectiveFrom  DateTime   @db.Date
   baseRent       Decimal    @db.Decimal(14, 2)
-  operatingCosts Decimal    @db.Decimal(14, 2)
+  operatingCosts Decimal?   @db.Decimal(14, 2)
   operatingMode  ChargeMode
-  heatingCosts   Decimal    @db.Decimal(14, 2)
+  heatingCosts   Decimal?   @db.Decimal(14, 2)
   heatingMode    ChargeMode
   createdAt      DateTime   @default(now())
 
@@ -362,18 +408,19 @@ model Allocation {
 }
 
 model Expense {
-  id                String             @id
+  decisions         InvestmentDecision[]
+  id                String               @id
   propertyId        String
-  property          Property           @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  property          Property             @relation(fields: [propertyId], references: [id], onDelete: Restrict)
   unitId            String?
-  unit              RentalUnit?        @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  paidOn            DateTime           @db.Date
-  amount            Decimal            @db.Decimal(16, 2)
+  unit              RentalUnit?          @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  paidOn            DateTime             @db.Date
+  amount            Decimal              @db.Decimal(16, 2)
   category          ExpenseCategory
   description       String
   vendor            String?
-  createdAt         DateTime           @default(now())
-  voidedOn          DateTime?          @db.Date
+  createdAt         DateTime             @default(now())
+  voidedOn          DateTime?            @db.Date
   voidReason        String?
   operatingCostType OperatingCostType?
   operatingCostNote String?
@@ -423,6 +470,7 @@ model Document {
 }
 
 enum ReportType {
+  VALUATION
   BANK_PACKAGE
   PROPERTY
   RENT
@@ -442,6 +490,7 @@ enum ReportStatus {
 }
 
 model ReportJob {
+  valuationSnapshot     Json?
   id                    String               @id
   userId                String
   user                  User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
@@ -509,8 +558,34 @@ model AcquisitionProject {
   documents          Document[]
 
   bankSnapshots BankSnapshot[]
+  importedCandidate AcquisitionCandidate?
 
   @@index([convertedAt, name])
+}
+
+model AcquisitionCandidate {
+  candidateId String @id
+  version Int @default(1)
+  payload Json
+  projectId String? @unique
+  project AcquisitionProject? @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([updatedAt])
+}
+
+model PortfolioImport {
+  importId      String   @id
+  payloadHash   String
+  actorId       String
+  actor         User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  propertyCount Int
+  leaseCount    Int
+  valuationCount Int
+  createdAt     DateTime @default(now())
+
+  @@index([actorId, createdAt])
 }
 
 model AcquisitionScenario {

@@ -18,3 +18,15 @@ Stand 13. Dezember 2026. Die verlinkten GitHub-Meilensteine zeigen den laufenden
 | [Tenancies and Maintenance](https://github.com/rogchris/vermietungsverwaltung/milestone/4) | [#14 Document handovers, meter readings and rent adjustments](https://github.com/rogchris/vermietungsverwaltung/issues/14), [#15 Add supporting documents and correction previews to service charge statements](https://github.com/rogchris/vermietungsverwaltung/issues/15), [#17 Plan maintenance and manage service providers](https://github.com/rogchris/vermietungsverwaltung/issues/17) |
 | [Automation](https://github.com/rogchris/vermietungsverwaltung/milestone/5) | [#16 Automate bank reconciliation and document workflows](https://github.com/rogchris/vermietungsverwaltung/issues/16) |
 | [Tenant Portal and Usability](https://github.com/rogchris/vermietungsverwaltung/milestone/6) | [#18 Plan a tenant portal and usability improvements](https://github.com/rogchris/vermietungsverwaltung/issues/18) |
+
+## Immobilienbewertung · 15.12.2026
+
+[Bewertungsmodul und KI](VALUATION.md) mit versionierten Index- und manuellen Bewertungen, Investitionszuordnung, Portfolioabdeckung, Datenqualität und eingefrorenen PDF-Grundlagen umgesetzt. Die Migrationen wurden auf einer isolierten lokalen PostgreSQL-Datenbank vermietung_test angewendet. Keine produktive Migration oder Veröffentlichung.
+
+Die lokale Abnahme umfasst Prisma-Validierung, TypeScript, ESLint, 65 Unit-Tests, 41 PostgreSQL-Integrationstests, 33 Playwright-Tests in drei Fenstergrößen, Produktionsbuild und beide npm-Audits ohne gemeldete Schwachstellen. Die Compose-Konfiguration wurde mit synthetischen Einstellungen geprüft. Der PostgreSQL-Treiber meldet bei parallelen Abfragen eine Deprecation-Warnung. Der Abruf der deutschen Eurostat-Reihe war erfolgreich. Hetzner wurde anhand der Dokumentation und mit simulierten Anfragen geprüft. Ein produktiver KI-Aufruf und die Freigabe regionaler Feeds stehen außerhalb dieser lokalen Abnahme.
+
+## ImmoRadar-Austausch · lokale Umsetzung
+
+Implementiert: Administrator-Download der anonymisierten Portfolio-Summe, lesendes `bankFinancing` Version 1 und editierbares Version 2, validierter und versionierter ImmoRadar-Kandidatenimport, idempotente Kaufprojektübernahme, Vorprüfungsansicht und Gegencheck mit `acquisitionScenario`. Beispiel-Dateien enthalten ausschließlich synthetische Angaben.
+
+Lokale Prüfung: Prisma-Validierung und vollständige Migrationen, TypeScript, ESLint, 86 Unit-Tests, 43 PostgreSQL-Integrationstests, Produktionsbuild und 36 Playwright-Läufe über Smartphone, Tablet und Desktop erfolgreich. Zusätzlich lief ausschließlich die neue Kandidatenmigration auf einer isolierten Datenbankkopie mit Schema bis `20261215000500_bank_financing`; synthetische Bestandszeilen blieben erhalten. Beide npm-Audits sind nach dem Update auf Vite 8.3.7 ohne Befund. Python-Gegenprüfung: Alembic Upgrade/Downgrade/Upgrade, 47 pytest-Tests und Ruff erfolgreich. `git diff --check` erfolgreich. Keine produktive Migration; die lokalen PostgreSQL-Testcontainer wurden nach den Prüfungen entfernt.

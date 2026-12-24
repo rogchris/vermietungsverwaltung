@@ -117,6 +117,9 @@ it("übernimmt aktive Bestandsmieten und kennzeichnet fehlende Originaldateien",
     const input = bankInput.parse({ id: crypto.randomUUID(), sections: sectionKeys, rentRows: "", riskNotes: "",
       evidence: Object.fromEntries(evidenceKeys.map((key) => [key, key === "rents" ? document : ""])) });
     const data = bankPayload(await enqueueBankPackage(user.id, projectId, input));
+    const frozen = await db.reportJob.findUniqueOrThrow({where:{id:input.id}});
+    expect(frozen.valuationSnapshot).toMatchObject({version:1,scope:"Immobilie"});
+    expect(JSON.stringify(frozen.valuationSnapshot)).not.toContain(tenantId);
     expect(data.rentOrigin).toBe("portfolio");
     expect(data.rentSummary.currentAnnual).toBe("9906");
     expect(data.rents[0]).toMatchObject({ unit: "EG", monthly: "825.50", source: "entered" });
@@ -125,3 +128,50 @@ it("übernimmt aktive Bestandsmieten und kennzeichnet fehlende Originaldateien",
     expect(JSON.stringify(data)).not.toContain(tenantId);
   } finally { await user.dispose(); }
 });
+
+it("friert den Bestandsbericht für einen neuen Ankauf mit vorläufiger Rendite ein", async () => {
+  const { financeFixture } = await import("../support/finance-fixture");
+  const user = await masterDataFixture();
+  try {
+    await db.user.update({ where: { id: user.id }, data: { twoFactorEnabled: true } });
+    const { propertyId } = await financeFixture(user.id, user.prefix + " Bestandsanlage", "2024-01-01");
+    await db.property.update({ where: { id: propertyId }, data: { purchasePrice: "100000", bankFinancing: { version: 1, reportedOn: "2026-12-15", balance: 12345, monthlyPayment: 345, approximate: false } } });
+    const unitId = crypto.randomUUID();
+    await saveUnit(user.id, propertyId, unitId, {
+      label: "Entwurf", floor: null, livingArea: "50", rooms: null, use: "RESIDENTIAL",
+      status: "RENTED", features: "", parkingSpaces: 0,
+    });
+    await db.rentalUnit.update({ where: { id: unitId }, data: { leaseDraft: { version: 1, party: "A", baseRent: 500 } } });
+    const projectId = crypto.randomUUID();
+    await saveProject(user.id, projectId, syntheticProject(user.prefix + " Neuer Ankauf"));
+    const input = bankInput.parse({
+      id: crypto.randomUUID(), includePortfolio: true, sections: sectionKeys, rentRows: "", riskNotes: "",
+      evidence: Object.fromEntries(evidenceKeys.map((key) => [key, ""])),
+    });
+    await enqueueBankPackage(user.id, projectId, input);
+    const job = await db.reportJob.findUniqueOrThrow({ where: { id: input.id } });
+    expect(job.propertyId).toBeNull();
+    expect(job.valuationSnapshot).toMatchObject({
+      scope: "Portfolio",
+      items: expect.arrayContaining([expect.objectContaining({
+        rows: expect.objectContaining({ "Bruttorendite Kaufpreis · vorläufig": "15,60 %" }),
+      })]),
+    });
+    await db.rentalUnit.update({ where: { id: unitId }, data: { leaseDraft: { version: 1, party: "A", baseRent: 900 } } });
+    await db.property.update({ where: { id: propertyId }, data: { bankFinancing: { version: 1, reportedOn: "2026-12-15", balance: 99999, monthlyPayment: 123, approximate: false } } });
+    expect(await processNextReport(async (html) => {
+      expect(html).toContain('href="#bestandsbericht"');
+      expect(html).toContain("Bestandsübersicht pro Immobilie");
+      expect(html).toContain("12.345,00 €");
+      expect(html).toContain("345,00 €");
+      expect(html).not.toContain("99.999,00 €");
+      expect(html).toContain("Vorläufige Entwurfsmieten");
+      expect(html).toContain("15,60 %");
+      return renderPdf(html);
+    })).toBe(true);
+    const updated = await db.reportJob.findUniqueOrThrow({ where: { id: input.id } });
+    expect(updated.status).toBe("READY");
+    const pdf = await readPrivate("reports", artifactName(updated.id, updated.attempts));
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBeGreaterThan(1);
+  } finally { await user.dispose(); }
+}, 60_000);

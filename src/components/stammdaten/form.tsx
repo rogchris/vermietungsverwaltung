@@ -22,7 +22,8 @@ export type Field = {
 
 const inputClass = "min-h-11 w-full rounded-xl border border-border bg-card px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-primary aria-invalid:border-danger";
 
-export function MasterForm({ action, fields = [], hidden, cancel, submit = "Speichern", confirmation }: {
+export function MasterForm({ children, action, fields = [], hidden, cancel, submit = "Speichern", confirmation }: {
+  children?: React.ReactNode;
   action: MasterAction;
   fields?: Field[];
   hidden?: Record<string, string>;
@@ -89,6 +90,7 @@ export function MasterForm({ action, fields = [], hidden, cancel, submit = "Spei
     <fieldset disabled={pending} className={fields.length ? "grid min-w-0 gap-4 sm:grid-cols-2" : "hidden"}>
       {fields.map((field) => <FormField key={field.name} field={field} errors={state.errors?.[field.name]} />)}
     </fieldset>
+    {children}
     {state.message && <p ref={error} tabIndex={-1} role="alert" className="text-sm text-danger">{state.message}</p>}
     <div className="flex flex-wrap items-center gap-4">
       <Button type="submit" disabled={pending} className={confirmation ? "border border-border bg-card text-foreground hover:bg-surface" : undefined}>

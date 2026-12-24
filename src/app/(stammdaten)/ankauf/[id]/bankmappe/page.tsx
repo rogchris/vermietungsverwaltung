@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { requireAccess } from "@/modules/authentication/access";
+import { Analysis } from "@/components/valuation-analysis"
+import { provider } from "@/modules/ai/provider"
 import { bankDocuments, bankPayload, ownedBankVersion } from "@/modules/bank-package/service";
 import { bankSections, evidenceKeys, evidenceTypes, sectionKeys } from "@/modules/bank-package/options";
 import { idSchema } from "@/modules/stammdaten/validation";
@@ -70,6 +72,9 @@ export default async function BankPackagePage({ params, searchParams }: DetailPr
       <p className="text-sm text-muted-foreground">Deckblatt, Inhaltsverzeichnis und Anlagenprüfung sind fest enthalten. Mit jeder neuen Version wird der aktuelle Stand eingefroren. Ordne Nachweise nur den Angaben zu, die sie tatsächlich belegen.</p>
       <MasterForm action={queueBankPackage.bind(null, id)} hidden={{ id: crypto.randomUUID() }} submit="Bankmappe erstellen"
         fields={[
+          ...(!project.acquiredPropertyId ? [{ name: "includePortfolio", label: "Anlage zur Bankmappe", type: "checkboxes" as const,
+            options: [{ value: "yes", label: "Bestandsbericht als Anlage hinzufügen" }],
+            hint: "Alle aktiven Bestandsimmobilien zum Zeitpunkt des Auftrags. Renditen aus Mietvertragsentwürfen sind als vorläufig gekennzeichnet." }] : []),
           { name: "sections", label: "Kapitel", type: "checkboxes", checkedValues: checked, options: checked.map((key) => ({ value: key, label: bankSections[key] })) },
           ...evidenceKeys.map((key) => ({ name: "evidence_" + key, label: evidenceTypes[key], type: "select" as const,
             options: [{ value: "", label: "Fehlt / nicht zugeordnet" }, ...files.map((file) => ({ value: file.id, label: file.filename }))] })),
@@ -79,7 +84,7 @@ export default async function BankPackagePage({ params, searchParams }: DetailPr
           { name: "rentRows", label: "Mietpositionen", type: "textarea", maxLength: 6000,
             hint: "Eine Position je Zeile, etwa EG links | vermietet | 800,00 | Angabe. Weitere Status: leer, geplant. Herkunft: Angabe oder Schätzung. Ohne Eingabe verwendet die Mappe, soweit vorhanden, die Bestandsmieten." },
           { name: "riskNotes", label: "Eigene Risikohinweise", type: "textarea", maxLength: 1800 },
-        ]} />
+        ]}>{project.acquiredPropertyId && provider() && <Analysis id={project.acquiredPropertyId} />}</MasterForm>
     </Section>
   </>;
 }

@@ -1,3 +1,4 @@
+import {freeze,renderValuation} from "@/modules/valuation/report"
 import type { ReportType } from "@/generated/prisma/enums";
 import type { ReportJob } from "@/generated/prisma/client";
 import { getDb } from "@/lib/db";
@@ -13,11 +14,12 @@ import { bankPayload } from "@/modules/bank-package/service";
 const maxAttempts = 3;
 export const artifactName = (id: string, attempts: number) => id + "-" + attempts + ".pdf";
 
-export function enqueueReport(userId: string, id: string, propertyId: string | null, type: ReportType, period: Date, months: number, settlementStatementId?: string) {
+export function enqueueReport(userId: string, id: string, propertyId: string | null, type: ReportType, period: Date, months: number, settlementStatementId?: string, approval?: string) {
   if (type === "BANK_PACKAGE") throw new MasterDataError("Bitte die Bankmappe aus einem Kaufprojekt erstellen.");
   if (type === "SETTLEMENT" && !settlementStatementId) throw new MasterDataError("Bitte die Nebenkostenabrechnung aus der Abrechnung erstellen.");
   if (type === "ANNUAL" && !propertyId) throw new MasterDataError("Bitte eine Immobilie für die Jahresübersicht wählen.");
   const start = new Date(period);
+  if (type === "VALUATION") start.setUTCDate(1);
   if (type === "ANNUAL") { start.setUTCMonth(0); months = 12; }
   return writeMasterData(async (tx) => {
     if (await existingReport(tx, id, userId, type)) return;
@@ -26,7 +28,7 @@ export function enqueueReport(userId: string, id: string, propertyId: string | n
     if (settlementStatementId && !await tx.settlementStatement.findFirst({ where: { id: settlementStatementId, settlement: { propertyId: propertyId ?? undefined } }, select: { id: true } })) {
       throw new MasterDataError("Die Abrechnung wurde nicht gefunden.");
     }
-    await tx.reportJob.create({ data: { id, userId, propertyId, type, period: start, months, settlementStatementId: type === "SETTLEMENT" ? settlementStatementId : null } });
+    await tx.reportJob.create({ data: { id, userId, propertyId, type, valuationSnapshot:type==="VALUATION"?await freeze(tx,propertyId,userId,approval):undefined, period: start, months, settlementStatementId: type === "SETTLEMENT" ? settlementStatementId : null } });
     await audit(tx, userId, "report.queued", "ReportJob", id);
   });
 }
@@ -66,7 +68,13 @@ export async function processNextReport(render: (html: string) => Promise<Uint8A
     if (job.type === "BANK_PACKAGE") {
       const snapshot = await db.bankSnapshot.findUniqueOrThrow({ where: { jobId: job.id } });
       packageData = bankPayload(snapshot);
-      html = renderBankPackageV1(packageData, snapshot.version);
+      const valuation = job.valuationSnapshot;
+      const hasPortfolioAppendix = valuation != null && typeof valuation === "object" &&
+        !Array.isArray(valuation) && valuation.scope === "Portfolio";
+      html = renderBankPackageV1(packageData, snapshot.version, hasPortfolioAppendix);
+      if(job.valuationSnapshot) html=renderValuation(job.valuationSnapshot,html);
+    } else if(job.type==="VALUATION"){
+      html=renderValuation(job.valuationSnapshot);
     } else {
       html = await reportHtml(job);
     }

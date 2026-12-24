@@ -5,6 +5,7 @@ import { getDb } from "../../src/lib/db";
 import { processNextReport } from "../../src/modules/reports/jobs";
 import { renderPdf } from "../../src/modules/reports/pdf";
 import { berlinToday } from "../../src/modules/stammdaten/calendar";
+import { financeFixture } from "../support/finance-fixture";
 import { masterDataFixture } from "../support/master-data-fixture";
 
 const db = getDb();
@@ -46,6 +47,25 @@ async function createTenant(page: Page, firstName: string, lastName: string) {
   await save(page);
   return new URL(page.url()).pathname;
 }
+
+test("bewertet eine Immobilie und erstellt ein PDF ohne KI", async ({page})=>{
+  const fixture = await masterDataFixture(true);
+  try {
+    const {propertyId}=await financeFixture(fixture.id,fixture.prefix);
+    await signIn(page,fixture);
+    await page.goto("/immobilien/"+propertyId);
+    await page.getByText("Manuelle Bewertung erfassen").click();
+    await page.getByLabel("Immobilienwert (€)").fill("300000,01");
+    await page.getByLabel("Quelle / Begründung").fill("Synthetische Bewertung");
+    await page.getByRole("button",{name:"Bewertung bestätigen"}).click();
+    await expect(page.locator("#wert")).toContainText("300.000,01 €");
+    await expect(page.getByText("KI-Analyse erstellen")).toHaveCount(0);
+    await page.getByRole("button",{name:"Bewertungsbericht erstellen"}).click();
+    await expect(page).toHaveURL(/\/berichte$/);
+    expect(await processNextReport(renderPdf)).toBe(true);
+    await expect(page.getByText("PDF herunterladen")).toBeVisible();
+  } finally {await fixture.dispose()}
+});
 
 test("verwaltet Bestand, Vertrag und Mietkonditionen mit einem temporären Konto", async ({ page }) => {
   test.setTimeout(95_000);
@@ -102,6 +122,7 @@ test("verwaltet Bestand, Vertrag und Mietkonditionen mit einem temporären Konto
     await page.getByLabel("Nettokaltmiete (EUR)").fill("800");
     await page.getByLabel("Betriebskostenart").selectOption("ADVANCE");
     await page.getByLabel("Betriebskosten (EUR)").fill("100");
+    await page.getByLabel("Heizkosten (EUR)").fill("0");
     await save(page);
     const leasePath = new URL(page.url()).pathname;
     await expect(page.getByRole("link", { name: "Synthetisch " + fixture.prefix })).toBeVisible();
@@ -110,6 +131,8 @@ test("verwaltet Bestand, Vertrag und Mietkonditionen mit einem temporären Konto
     await page.getByRole("link", { name: "Mietänderung erfassen" }).click();
     await page.getByLabel("Gültig ab").fill("2001-01-01");
     await page.getByLabel("Nettokaltmiete (EUR)").fill("850,25");
+    await page.getByLabel("Betriebskosten (EUR)").fill("100");
+    await page.getByLabel("Heizkosten (EUR)").fill("0");
     await save(page, "Neue Mietkondition gespeichert.");
     const history = page.getByRole("list", { name: "Historische Mietkonditionen" });
     await expect(history.getByRole("listitem")).toHaveCount(2);
@@ -207,6 +230,7 @@ test("führt einen Vermietungsfall bis zum archivierten Objekt und Stichtags-PDF
       await page.getByLabel("Nettokaltmiete (EUR)").fill(unit.base);
       await page.getByLabel("Betriebskostenart").selectOption("ADVANCE");
       await page.getByLabel("Betriebskosten (EUR)").fill(unit.costs);
+      await page.getByLabel("Heizkosten (EUR)").fill("0");
       await save(page);
       leases.push(new URL(page.url()).pathname.split("/").at(-1)!);
     }

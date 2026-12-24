@@ -1,3 +1,4 @@
+import { Valuation } from "@/components/valuation";
 import Link from "next/link";
 import { ChevronRight, CircleAlert, House } from "lucide-react";
 import { requireAccess } from "@/modules/authentication/access";
@@ -19,20 +20,27 @@ const shown = 5;
 function headline(units: number, topics: number) {
   if (!units) return "Richte zuerst deinen Bestand ein.";
   if (!topics) return "Alles im Plan. Es ist nichts offen.";
-  return topics === 1 ? "Ein Thema braucht deine Aufmerksamkeit." : "Zwei Themen brauchen deine Aufmerksamkeit.";
+  return `${topics} ${topics === 1 ? "Thema braucht" : "Themen brauchen"} deine Aufmerksamkeit.`;
 }
 
 export default async function DashboardPage({ searchParams }: { searchParams: Search }) {
   const [session, params] = await Promise.all([requireAccess(), searchParams]);
   const selection = financeSelection(params);
-  const [data, steps, properties] = await Promise.all([
+  const [data, steps, properties, incompleteLeases] = await Promise.all([
     dashboardData(selection.start, selection.months, selection.propertyId), onboardingProgress(),
     getDb().property.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    getDb().lease.findMany({
+      where: { unit: { property: { archivedAt: null } }, OR: [
+        { deposit: null }, { terms: { some: { OR: [{ operatingCosts: null }, { heatingCosts: null }] } } },
+      ] },
+      select: { id: true, unit: { select: { label: true, property: { select: { name: true } } } } },
+      orderBy: { startsOn: "desc" },
+    }),
   ]);
   const { report, totals, arrears, vacantUnits } = data;
   const canEdit = session.user.role === "ADMIN";
   const asOf = displayDate(report.asOf);
-  const topics = Number(arrears.length > 0) + Number(vacantUnits.length > 0);
+  const topics = Number(arrears.length > 0) + Number(vacantUnits.length > 0) + Number(incompleteLeases.length > 0);
   const lastDay = new Date(report.end.getTime() - 86_400_000);
   // Anteil der eingegangenen Zahlungen an der gebuchten Sollmiete, für den Balken auf 0 bis 100 begrenzt.
   const share = report.scheduled.gt(0) ? report.received.div(report.scheduled).times(100) : null;
@@ -60,6 +68,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       <h2 id="zu-tun" className="text-lg font-bold">Was ist zu tun?</h2>
       {!topics && <p className="rounded-2xl bg-card p-5 text-sm text-muted-foreground">Keine Rückstände und kein Leerstand zum {asOf}.</p>}
       {topics > 0 && <div className="grid gap-4 lg:grid-cols-2">
+        {incompleteLeases.length > 0 && <article className="grid content-start gap-4 rounded-2xl bg-card p-5 sm:p-6">
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-warning-soft text-warning"><CircleAlert className="size-5" /></span>
+            <div className="min-w-0"><h3 className="font-bold">Offene Vertragsangaben ({incompleteLeases.length})</h3>
+              <p className="text-sm text-muted-foreground">Nebenkosten bzw. Kaution offen</p></div>
+          </div>
+          <RecordList empty="" records={incompleteLeases.slice(0, shown).map((lease) => ({
+            href: `/mietvertraege/${lease.id}`, title: `${lease.unit.property.name} · ${lease.unit.label}`, status: "Angaben ergänzen",
+          }))} />
+        </article>}
         {arrears.length > 0 && <article className="grid content-start gap-4 rounded-2xl bg-card p-5 sm:p-6">
           <div className="flex items-center gap-3">
             <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-danger-soft text-danger"><CircleAlert className="size-5" /></span>
@@ -121,6 +139,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         </p>
       </div>}
     </Section>
+    <Valuation id={selection.propertyId} />
     <Section title="Objektübersicht"><RecordList records={data.inventory.map((item) => ({ href: `/immobilien/${item.id}`, title: item.name,
       subtitle: item.city + " · " + item.units + " Einheiten", status: item.rented + " vermietet" }))} empty="Für die Auswahl sind keine Immobilien vorhanden." /></Section>
   </>;

@@ -1,3 +1,4 @@
+import { LeaseDraft } from "@/components/stammdaten/lease-draft";
 import { notFound } from "next/navigation";
 import { unitFields } from "@/components/stammdaten/fields";
 import { MasterForm } from "@/components/stammdaten/form";
@@ -37,12 +38,13 @@ export default async function UnitPage({ params, searchParams }: DetailProps) {
           ["Grundstatus", unitStatuses[unit.status]], ["Ausstattung", unit.features || null],
         ]} />}
     </Section>
+    <LeaseDraft value={unit.leaseDraft} />
     <Section title="Mietverträge">
       {canEdit && <div><ActionLink href={href + "/vertrag-anlegen"}>Mietvertrag anlegen</ActionLink></div>}
       <RecordList records={unit.leases.map((lease) => ({
         href: `/mietvertraege/${lease.id}`,
         title: lease.tenants.map(({ tenant }) => `${tenant.firstName} ${tenant.lastName}`).join(", ") || "Mietvertrag",
-        subtitle: displayPeriod(lease.startsOn, lease.endsOn), status: leaseStatus(lease.startsOn, lease.endsOn, today),
+        subtitle: displayPeriod(lease.startsOn, lease.endsOn) + (lease.startApproximate ? " · Beginn ungefähr" : ""), status: leaseStatus(lease.startsOn, lease.endsOn, today),
       }))} empty="Für diese Einheit sind noch keine Mietverträge erfasst." />
     </Section>
     <RepairArchive unitId={id} propertyId={unit.propertyId} canEdit={canEdit} />

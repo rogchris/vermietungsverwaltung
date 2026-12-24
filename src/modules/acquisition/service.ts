@@ -97,7 +97,7 @@ export function convertProject(actor: string, id: string, version: number, purch
     const property = await tx.property.create({ data: {
       name: project.name, street: project.street, houseNumber: project.houseNumber, postalCode: project.postalCode, city: project.city,
       state: project.state, type: project.type, builtYear: project.builtYear, landArea: project.landArea, livingArea: project.livingArea,
-      purchaseDate, purchasePrice: project.purchasePrice, description: project.description,
+      purchaseDate, buildingCondition: project.condition || null, purchasePrice: project.purchasePrice, description: project.description,
     } });
     await tx.acquisitionProject.update({ where: { id }, data: { acquiredPropertyId: property.id, convertedAt: new Date(), purchaseDate } });
     await audit(tx, actor, "property.created_from_acquisition", "Property", property.id);

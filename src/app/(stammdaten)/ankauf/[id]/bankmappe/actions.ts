@@ -16,7 +16,8 @@ export async function queueBankPackage(projectId: string, _: FormState, form: Fo
   if (!session || !allowsAccess(session)) return { message: "Bitte erneut anmelden." };
   if (!idSchema.safeParse(projectId).success) return { message: "Ungültiges Kaufprojekt." };
   const result = bankInput.safeParse({
-    id: form.get("id"), appendices: form.getAll("appendices"), sections: form.getAll("sections"), rentRows: form.get("rentRows"), riskNotes: form.get("riskNotes"),
+    includePortfolio: form.get("includePortfolio") === "yes",
+    id: form.get("id"), approval:form.get("approval")??undefined, appendices: form.getAll("appendices"), sections: form.getAll("sections"), rentRows: form.get("rentRows"), riskNotes: form.get("riskNotes"),
     evidence: Object.fromEntries(evidenceKeys.map((key) => [key, form.get("evidence_" + key) ?? ""])),
   });
   if (!result.success) return { message: "Bitte prüfe die Angaben.", errors: z.flattenError(result.error).fieldErrors };

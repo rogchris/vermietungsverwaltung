@@ -1,0 +1,1 @@
+ALTER TABLE "Property" ADD COLUMN "purchaseYear" INTEGER CHECK ("purchaseYear" BETWEEN 1900 AND 9999);

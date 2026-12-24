@@ -1,0 +1,10 @@
+{
+  "format": "portfolio-summary",
+  "version": 1,
+  "as_of": "2026-12-01",
+  "complete": true,
+  "missing": [],
+  "monthly_surplus": "900.00",
+  "total_debt": "300000.00",
+  "total_value": "500000.00"
+}

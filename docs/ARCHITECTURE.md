@@ -49,3 +49,11 @@ flowchart TD
     Worker["Separater PDF-Worker"] --> DB
     Worker --> Storage
 ```
+
+## Immobilienbewertung
+
+`src/modules/valuation/finance.ts` verbindet die bestehende monatliche Sollmietenberechnung mit Bewertungs- und Ausgabendaten. `write.ts` versioniert die Bewertungen in serialisierbaren Transaktionen. `market.ts` kapselt die Anbieter und den lokalen Cache. Die Berichtsqueue erhält beim Beauftragen einen unveränderlichen JSON-Snapshot. Der Worker rendert daraus ohne externen Abruf. Die fachliche KI-Auswertung nutzt die Schnittstelle `AI` in `src/modules/ai/provider.ts`. [Entscheidungen und Grenzen](VALUATION.md).
+
+## ImmoRadar-Austausch
+
+`src/modules/portfolio-transfer` validiert die zwei versionierten JSON-Formate. Die Portfolio-Zusammenfassung wird serverseitig nur für Administratoren ausgegeben. Importierte Kaufkandidaten werden mit eindeutiger UUID und unverändertem JSON-Payload versioniert gespeichert; die Übernahme verknüpft sie transaktional und idempotent mit einem Kaufprojekt. Der Gegencheck verwendet die vorhandene `acquisitionScenario`-Berechnung.

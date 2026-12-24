@@ -1,0 +1,112 @@
+{
+  "format": "purchase-candidate",
+  "version": 1,
+  "candidate_id": "2a38954f-993a-42ec-bcdf-d6059622a956",
+  "listing": {
+    "source": "Beispielportal",
+    "url": "https://example.invalid/listing/42",
+    "city": "Beispielstadt",
+    "state": "Baden-Württemberg",
+    "price": "400000.00",
+    "area_sqm": "300.00",
+    "unit_count": 6,
+    "year_built": 1980,
+    "actual_monthly_cold_rent": "3500.00",
+    "target_monthly_cold_rent": "3800.00",
+    "is_leasehold": false,
+    "quotes": {
+      "city": "Lage in Beispielstadt",
+      "state": "Bundesland Baden-Württemberg",
+      "price": "Kaufpreis 400.000 Euro",
+      "area_sqm": "Wohnfläche 300 Quadratmeter",
+      "unit_count": "sechs Einheiten",
+      "year_built": "Baujahr 1980",
+      "actual_monthly_cold_rent": "Ist-Miete 3.500 Euro monatlich",
+      "target_monthly_cold_rent": "Soll-Miete 3.800 Euro monatlich",
+      "is_leasehold": "kein Erbbaurecht",
+      "renovation_amount": "Renovierungsansatz 0 Euro",
+      "renovation_kind": "vorläufig geschätzt",
+      "source": "Anbieter im Anzeigentext",
+      "url": "Anzeigenlink"
+    }
+  },
+  "assumptions": {
+    "transfer_tax_rate": "0.05",
+    "notary_rate": "0.015",
+    "land_registry_rate": "0.005",
+    "broker_rate": "0",
+    "acquisition_cost_rate": "0.070",
+    "interest_rate": "0.046",
+    "stress_interest_rate": "0.056",
+    "repayment_rate": "0.02",
+    "maintenance_per_sqm_year": "18",
+    "management_rate": "0.05",
+    "vacancy_rate": "0.03",
+    "financing": {
+      "purchase_financing_rate": "1",
+      "acquisition_cost_financing_rate": "1",
+      "renovation_financing_rate": "1"
+    },
+    "origins": {
+      "profile": "config/example.yaml",
+      "listing_values": "listing.quotes"
+    }
+  },
+  "renovation": {
+    "amount": "0.00",
+    "kind": "estimated"
+  },
+  "results": {
+    "actual_rent": {
+      "normal": {
+        "loan": "428000.00",
+        "monthly_debt_service": "2354.00",
+        "monthly_cashflow": "416.00",
+        "maximum_cashflow_neutral_price": "470688.19"
+      },
+      "stress": {
+        "loan": "428000.00",
+        "monthly_debt_service": "2710.66",
+        "monthly_cashflow": "59.34",
+        "maximum_cashflow_neutral_price": "408755.53"
+      }
+    },
+    "target_rent": {
+      "normal": {
+        "loan": "428000.00",
+        "monthly_debt_service": "2354.00",
+        "monthly_cashflow": "692.00",
+        "maximum_cashflow_neutral_price": "517587.09"
+      },
+      "stress": {
+        "loan": "428000.00",
+        "monthly_debt_service": "2710.66",
+        "monthly_cashflow": "335.34",
+        "maximum_cashflow_neutral_price": "449483.52"
+      }
+    }
+  },
+  "verdicts": {
+    "actual_rent": {
+      "normal": {
+        "self_supporting": true,
+        "supported_by_portfolio": null
+      },
+      "stress": {
+        "self_supporting": true,
+        "supported_by_portfolio": null
+      }
+    },
+    "target_rent": {
+      "normal": {
+        "self_supporting": true,
+        "supported_by_portfolio": null
+      },
+      "stress": {
+        "self_supporting": true,
+        "supported_by_portfolio": null
+      }
+    }
+  },
+  "open_points": []
+}

@@ -3,7 +3,8 @@ import { idSchema } from "@/modules/stammdaten/validation";
 import { evidenceKeys, sectionKeys } from "./options";
 
 export const bankInput = z.object({
-  id: idSchema,
+  includePortfolio: z.boolean().optional(),
+  id: idSchema, approval:z.string().max(6000).optional(),
   sections: z.array(z.enum(sectionKeys)).max(sectionKeys.length).transform((selected) => sectionKeys.filter((key) => key === "documents" || selected.includes(key))),
   evidence: z.record(z.enum(evidenceKeys), z.union([z.literal(""), idSchema])),
   appendices: z.array(idSchema).max(12).default([]).transform((ids) => [...new Set(ids)]),
